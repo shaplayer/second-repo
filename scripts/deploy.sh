@@ -13,6 +13,7 @@ branch="${DEPLOY_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
 echo "== 1/6 Fetching the code ($branch)"
 git fetch origin "$branch"
 git merge --ff-only "origin/$branch"
+git submodule update --init --recursive
 
 echo "== 2/6 Installing packages"
 npm ci

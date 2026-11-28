@@ -38,9 +38,10 @@ module.exports = {
     {
       // Umami analytics tracker
       name: "bigstocks-analytics",
-      cwd: "/opt/umami",
-      script: "pnpm",
-      args: "run start:env",
+      cwd: require("node:path").join(__dirname, "vendor/umami"),
+      script: "npx",
+      args: "--yes pnpm@12.3.4 run start:env",
+      interpreter: "none",
       env: { NODE_ENV: "production" },
       kill_timeout: 30000,
       max_memory_restart: "700M",

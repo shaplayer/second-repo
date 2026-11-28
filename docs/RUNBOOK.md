@@ -542,6 +542,14 @@ those, so fix forward instead and ask for help.
 
 ### Analytics client
 
+The Umami source is pinned as the `vendor/umami` Git submodule. After a fresh checkout, run
+`git submodule update --init --recursive`; `scripts/deploy.sh` also updates it after pulling.
+The submodule has its own dependencies, build and server-only configuration. Follow the
+database-isolation and deployment prerequisites in `docs/UMAMI_PLAN.md` before building or starting
+Umami; its build can apply database migrations. The deploy script does not install or build Umami,
+but its PM2 reload includes the analytics process. A fresh checkout or submodule upgrade therefore
+needs a separately prepared Umami build and configuration before that process can run.
+
 The Umami client is disabled unless `UMAMI_ENABLED=1` and a valid `UMAMI_WEBSITE_ID` are set.
 These settings can be embedded in statically rendered pages: rebuild after changing them. Visitors
 must choose "Allow analytics" in the footer; Do Not Track and Global Privacy Control still prevent

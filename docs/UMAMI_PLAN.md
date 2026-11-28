@@ -67,11 +67,12 @@ Existing Supabase database
   + umami: Umami-owned tables, indexes and _prisma_migrations
 ```
 
-Use the official Umami source in a separate server directory, not this Next.js tree or the frozen
-legacy app. Pin a release tag and commit, use its lockfile/package-manager requirements, and build
-it separately. This follows the approved PM2 hosting model without introducing Docker as a
-requirement. Never build upstream source against production from an agent/development session:
-upstream's normal build can apply database migrations.
+Use the official Umami source in the `vendor/umami` Git submodule, as chosen by the owner on
+November 28, 2026, instead of the originally planned separate server directory. Pin a release tag
+and commit, use its lockfile/package-manager requirements, and build it separately from BigStocks.
+This follows the PM2 hosting model without introducing Docker as a requirement. Never build upstream
+source against production from an agent/development session: upstream's normal build can apply
+database migrations.
 
 The latest published release returned by GitHub during this review was **v3.5.0**. Use it as the
 rehearsal baseline, not a floating `master` or `latest`. Recheck maintained releases and advisories
