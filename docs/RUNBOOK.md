@@ -539,3 +539,26 @@ those, so fix forward instead and ask for help.
   place.
 - Text alerts stay off until you decide to add them (plan decision 15).
 - Updating the site later is always: `cd ~/bigstocks-new && bash scripts/deploy.sh`.
+
+### Analytics client
+
+The Umami client is disabled unless `UMAMI_ENABLED=1` and a valid `UMAMI_WEBSITE_ID` are set.
+These settings can be embedded in statically rendered pages: rebuild after changing them. Visitors
+must choose "Allow analytics" in the footer; Do Not Track and Global Privacy Control still prevent
+collection. The choice is stored in the browser, and can be changed in the footer.
+
+For local development only, set `UMAMI_LOCAL_TEST=1` as well. This points the browser to
+`http://localhost:3001`; the website ID must belong to that local Umami instance. Do not use a
+production database for local tests. The production client only loads
+`https://analytics.bigstocks.com` on `bigstocks.com`.
+
+Before enabling production collection, complete the legal, consent, isolation, HTTPS proxy,
+dashboard access, retention and backup checks in `docs/UMAMI_PLAN.md`. Confirm the chosen Umami
+release is compatible with the tracker integration, inspect collection requests and test private
+routes and browser preferences. Turning the flag off and rebuilding disables the client. The
+site-wide `Referrer-Policy` is `no-referrer` so neither tracker loads nor collection requests send
+the current URL in the HTTP Referer header.
+
+The client sends one pageview when the Next.js pathname changes instead of enabling Umami's
+automatic pageviews: the reviewed v3.5.0 tracker does not handle browser back/forward itself.
+Query and fragment changes do not create pageviews. Referrers are omitted from analytics payloads.

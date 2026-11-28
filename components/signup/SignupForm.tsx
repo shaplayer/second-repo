@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { consentFor } from "./consent";
+import { trackEvent } from "@/lib/analytics/client";
 
 type Props = {
   /** Follow this company as part of the sign-up. */
@@ -47,6 +48,11 @@ export function SignupForm({ cik, ticker, source, button, tone = "dark", layout 
         setState("error");
         setMessage(data.error ?? "That didn't go through. Please try again.");
         return;
+      }
+      const placement = source === "home-hero" ? "home" : source === "news" ? "news" : source === "picks" ? "picks"
+        : source.startsWith("stock:") ? "stock" : source.startsWith("item:") ? "item" : source.startsWith("feed:") ? "feed" : null;
+      if (placement && (cik || picks)) {
+        trackEvent({ name: "signup_requested", data: { placement, list: cik ? (picks ? "both" : "company") : "picks" } });
       }
       if (onDone) {
         setState("idle");

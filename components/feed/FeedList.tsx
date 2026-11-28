@@ -13,6 +13,7 @@ import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { clockET } from "@/lib/time";
 import { SignupForm } from "@/components/signup/SignupForm";
+import { trackEvent } from "@/lib/analytics/client";
 
 type Counts = Partial<Record<Category | "all", number>>;
 
@@ -58,7 +59,8 @@ function SummaryPanel({ item, view, nested = false, retry }: { item: FeedItem; v
   const stock = stockHref(item);
   const links = (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1">
-      <a href={item.originalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark min-h-[42px]">
+      <a href={item.originalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark min-h-[42px]"
+        onClick={() => trackEvent({ name: "original_clicked", data: { kind: item.kind, source: item.kind === "filing" ? "sec" : "other" } })}>
         Read the original on {item.sourceName} ↗
       </a>
       {stock && <Link href={stock} className="text-sm font-bold no-underline">{tickerOf(item)} stock page</Link>}
@@ -211,6 +213,17 @@ export function FeedList(props: FeedListProps) {
     const res = await fetch("/api/follow", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cik: item.cik, alerts: true, source: "feed" }) });
     if (!res.ok) setFollowing((f) => { const n = new Set(f); n.delete(item.cik!); return n; });
     else await resetPersonalizedFeedCaches(client);
+    // else {
+    //   trackEvent({ name: "follow_requested", data: { placement: "feed" } });
+    //   client.removeQueries({
+    //     type: "inactive",
+    //     predicate: (query) => {
+    //       const scope = query.queryKey[1];
+    //       return (query.queryKey[0] === "feed" || query.queryKey[0] === "feed-live")
+    //         && typeof scope === "object" && scope !== null && "mine" in scope && scope.mine === true;
+    //     },
+    //   });
+    // }
   }
 
   const offeredFilters = props.filters ?? [];
@@ -218,7 +231,10 @@ export function FeedList(props: FeedListProps) {
     const on = category === key;
     const count = props.counts?.[key];
     return (
-      <button key={key} type="button" aria-pressed={on} onClick={() => setCategory(key)}
+      <button key={key} type="button" aria-pressed={on} onClick={() => {
+        if (!on) trackEvent({ name: "feed_filter_changed", data: { category: key } });
+        setCategory(key);
+      }}
         className={`h-10 rounded-full border-0 px-3.5 text-[13px] font-bold ${on ? "bg-ink text-white" : "bg-chip text-ink-2 hover:bg-[#e3ece7]"}`}>
         {label}{count !== undefined && <span className="ml-1 font-medium opacity-70">{count}</span>}
       </button>
@@ -251,7 +267,10 @@ export function FeedList(props: FeedListProps) {
               <TypeBadge category={it.category} label={it.typeLabel} className="mr-1.5" />
               {it.sourceName} · <TimeAgo iso={it.publishedAt} suffix />
             </span>
-            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : it.id)}
+            <button type="button" aria-expanded={isOpen} onClick={() => {
+              if (!isOpen) trackEvent({ name: "summary_opened", data: { kind: it.kind } });
+              setOpen(isOpen ? null : it.id);
+            }}
               className="flex w-full items-start justify-between gap-3 border-0 bg-transparent p-0 text-left text-ink">
               <span className="text-[17px] font-extrabold leading-[1.4]">{view?.status === "ready" ? view.headline : it.headline}</span>
               <span aria-hidden="true" className={`flex-none text-xl leading-none text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}>⌄</span>
@@ -435,7 +454,12 @@ export function FeedList(props: FeedListProps) {
       {(paged ? feed.hasNextPage : props.moreHref) && (
         <div className="flex flex-wrap justify-between gap-2 border-t border-line-soft px-4 py-4 md:px-6">
           {paged ? (
-            <button type="button" onClick={() => { if (!feed.isFetching) void feed.fetchNextPage(); }} disabled={loading} className="btn btn-soft">{feed.isFetchingNextPage ? "Loading…" : "Load earlier posts"}</button>
+            <button type="button" onClick={() => {
+              if (!feed.isFetching) {
+                trackEvent({ name: "feed_more_clicked" });
+                void feed.fetchNextPage();
+              }
+            }} disabled={loading} className="btn btn-soft">{feed.isFetchingNextPage ? "Loading…" : "Load earlier posts"}</button>
           ) : (
             <Link href={props.moreHref!} className="font-extrabold no-underline">{props.moreLabel ?? "See all live news"} →</Link>
           )}
