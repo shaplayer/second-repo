@@ -42,7 +42,7 @@ module.exports = {
       script: "npx",
       args: "--yes pnpm@12.3.4 run start:env",
       interpreter: "none",
-      env: { NODE_ENV: "production" },
+      env: { NODE_ENV: "production", PORT: 3179 },
       kill_timeout: 30000,
       max_memory_restart: "700M",
       exp_backoff_restart_delay: 2000,
