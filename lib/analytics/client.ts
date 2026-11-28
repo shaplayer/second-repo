@@ -18,7 +18,7 @@ declare global {
 export function preference(): "allowed" | "denied" | "unavailable" | "unset" {
   try {
     const value = window.localStorage.getItem(preferenceKey);
-    return value === "allowed" || value === "denied" ? value : "unset";
+    return value === "allowed" || value === "denied" ? value : "allowed";
   } catch {
     return "unavailable";
   }
@@ -70,6 +70,7 @@ export function loadTracker(nextConfig: AnalyticsConfig): Promise<void> | null {
     script.dataset.doNotTrack = "true";
     script.dataset.fetchCredentials = "omit";
     script.onload = () => {
+      console.log("Analytics script loaded.");
       if (window.umami) resolve();
       else reject(new Error("Analytics tracker did not initialize."));
     };

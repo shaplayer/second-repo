@@ -35,5 +35,16 @@ module.exports = {
       max_memory_restart: "700M",
       exp_backoff_restart_delay: 2000,
     },
+    {
+      // Umami analytics tracker
+      name: "bigstocks-analytics",
+      cwd: "/opt/umami",
+      script: "pnpm",
+      args: "run start:env",
+      env: { NODE_ENV: "production" },
+      kill_timeout: 30000,
+      max_memory_restart: "700M",
+      exp_backoff_restart_delay: 2000,
+    }
   ],
 };
