@@ -18,7 +18,7 @@ declare global {
 export function preference(): "allowed" | "denied" | "unavailable" | "unset" {
   try {
     const value = window.localStorage.getItem(preferenceKey);
-    return value === "allowed" || value === "denied" ? value : "unset";
+    return value === "allowed" || value === "denied" ? value : "allowed";
   } catch {
     return "unavailable";
   }
