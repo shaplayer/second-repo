@@ -1,10 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { FeedSummary } from "@/lib/data/feed";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+import { trackEvent } from "@/lib/analytics/client";
 
 type View = { status: "ready"; summary: FeedSummary } | { status: "pending" } | { status: "unavailable"; reason: string };
+
+export function OriginalLink({ href, kind, source, className, children }: {
+  href: string; kind: "filing" | "release"; source: "sec" | "other"; className: string; children: ReactNode;
+}) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className}
+      onClick={() => trackEvent({ name: "original_clicked", data: { kind, source } })}>
+      {children}
+    </a>
+  );
+}
 
 /** The body of the mint summary card. */
 export function SummaryBody({ summary }: { summary: FeedSummary }) {
@@ -61,7 +73,8 @@ export function SummaryLoader({ id, originalUrl, sourceName }: { id: string; ori
       </div>
       <p className="m-0 text-base leading-normal text-ink-2">
         {view.status === "pending" ? "Writing the plain-English summary. It usually takes under a minute." : view.reason}{" "}
-        <a href={originalUrl} target="_blank" rel="noopener noreferrer" className="font-bold">Read the original on {sourceName} ↗</a>
+        <OriginalLink href={originalUrl} kind={id.startsWith("f:") ? "filing" : "release"}
+          source={id.startsWith("f:") ? "sec" : "other"} className="font-bold">Read the original on {sourceName} ↗</OriginalLink>
       </p>
     </div>
   );
@@ -74,6 +87,8 @@ export function CopyLink() {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(window.location.href);
+          const kind = window.location.pathname.startsWith("/filing/") ? "filing" : "release";
+          trackEvent({ name: "share_link_copied", data: { kind } });
           setDone(true);
           setTimeout(() => setDone(false), 2000);
         } catch {

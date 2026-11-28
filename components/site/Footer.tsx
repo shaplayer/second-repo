@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { analyticsConfig } from "@/lib/analytics/config";
+import { AnalyticsPreference } from "@/components/analytics/AnalyticsPreference";
 
 const LINKS = [
   { href: "/news", label: "Live news" },
@@ -21,6 +23,7 @@ export function Footer() {
             <Link key={l.href} href={l.href} className="text-ink-2 no-underline hover:text-ink">{l.label}</Link>
           ))}
         </nav>
+        {analyticsConfig() && <AnalyticsPreference />}
         <p className="fine m-0">
           Filings and financials from SEC EDGAR; press releases from newswires and other sources. AI summaries can contain mistakes; each links to
           the original. Price data and charts by TradingView. Sponsored picks say who paid. Past picks do not guarantee future results. Not

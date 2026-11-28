@@ -29,6 +29,8 @@ import type { FeedItem } from "../lib/data/feed";
 import { parseNewsSourceUpdate } from "../lib/data/news-sources";
 import { scheduleTestAlert } from "../lib/alerts/test-alerts";
 import { connectionConfig } from "../lib/db/connect";
+import { publicPage, sanitizePayload } from "../lib/analytics/privacy";
+import { loadTracker, setPreference, trackEvent, trackPage } from "../lib/analytics/client";
 import { groupInsiderTrades, insiderGroupText } from "../lib/feed-groups";
 import { resetPersonalizedFeedCaches, feedKey, feedOptions, liveFeedKey, liveFeedOptions, prependFeed, refreshDiversifiedFeed, summaryOptions, type FeedData, type FeedFilters, type LiveFeed } from "../lib/feed-query";
 import { describeTarget, parseArgs } from "../lib/db/target";
@@ -127,6 +129,116 @@ async function main() {
       unsubscribePassive();
       client.clear();
       globalThis.fetch = originalFetch;
+    }
+  });
+  await test("analytics permits only public, validated routes", () => {
+    assert.deepEqual(publicPage("/stock/BRK.B"), { path: "/stock/BRK.B", title: "Stock" });
+    assert.equal(publicPage("/filing/0000320193-26-000018")?.title, "Filing");
+    assert.equal(publicPage("/release/123")?.title, "Press release");
+    for (const path of ["/confirm", "/auth/callback", "/admin", "/my-stocks", "/stock/a%40b", "/news?token=secret", "/release/abc", "/unknown"]) {
+      assert.equal(publicPage(path), null);
+    }
+  });
+
+  await test("analytics reconstructs allowed payloads and refuses private or delayed events", () => {
+    const website = "11111111-1111-4111-8111-111111111111";
+    const origin = "https://bigstocks.com";
+    const payload = {
+      website, url: "/search?q=private@example.org#token", title: "private@example.org",
+      referrer: "https://other.example/path?token=secret", name: "feed_filter_changed",
+      data: { category: "press", email: "private@example.org" },
+    };
+    assert.deepEqual(sanitizePayload("event", payload, "/search", website, origin), {
+      website, hostname: "bigstocks.com", url: "/search", title: "Search",
+      name: "feed_filter_changed", data: { category: "press" },
+    });
+    assert.deepEqual(sanitizePayload("event", { website, url: "/news?token=secret" }, "/news", website, origin),
+      { website, hostname: "bigstocks.com", url: "/news", title: "News" });
+    assert.equal(sanitizePayload("event", payload, "/confirm", website, origin), null);
+    assert.equal(sanitizePayload("event", payload, "/news", website, origin), null);
+    assert.equal(sanitizePayload("event", { ...payload, url: "https://bigstocks.com:444/search" }, "/search", website, origin), null);
+    assert.equal(sanitizePayload("identify", payload, "/search", website, origin), null);
+    assert.equal(sanitizePayload("event", { ...payload, id: "private" }, "/search", website, origin), null);
+    assert.equal(sanitizePayload("event", { ...payload, name: "unknown" }, "/search", website, origin), null);
+    assert.equal(sanitizePayload("event", { ...payload, data: { category: "private@example.org" } }, "/search", website, origin), null);
+  });
+
+  await test("analytics loads only with permission and stops immediately on private routes or opt-out", async () => {
+    const saved = new Map(["window", "document", "navigator"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    const values = new Map<string, string>();
+    let storageBlocked = false;
+    const storage = {
+      getItem: (key: string) => {
+        if (storageBlocked) throw new Error("storage blocked");
+        return values.get(key) ?? null;
+      },
+      setItem: (key: string, value: string) => {
+        if (storageBlocked) throw new Error("storage blocked");
+        values.set(key, value);
+      },
+    };
+    const location = { hostname: "localhost", origin: "http://localhost:3000", pathname: "/privacy" };
+    const win: EventTarget & {
+      location: typeof location;
+      localStorage: typeof storage;
+      umamiConfig?: { beforeSend: (type: string, payload: Record<string, unknown>) => Record<string, unknown> | null };
+      umami?: { track: (payload: Record<string, unknown>) => Promise<void> };
+    } = Object.assign(new EventTarget(), { location, localStorage: storage });
+    const sent: Record<string, unknown>[] = [];
+    let loads = 0;
+    const doc = {
+      createElement: () => ({ dataset: {} as Record<string, string>, src: "", async: false, referrerPolicy: "", onload: () => {}, onerror: () => {}, remove: () => {} }),
+      head: {
+        appendChild: (script: { dataset: Record<string, string>; onload: () => void }) => {
+          loads++;
+          assert.equal(script.dataset.autoTrack, "false");
+          win.umami = { track: async (payload) => {
+            const safe = win.umamiConfig?.beforeSend("event", payload);
+            if (safe) sent.push(safe);
+          } };
+          script.onload();
+        },
+      },
+    };
+    const nav = { doNotTrack: "0", globalPrivacyControl: false };
+    Object.defineProperty(globalThis, "window", { value: win, configurable: true });
+    Object.defineProperty(globalThis, "document", { value: doc, configurable: true });
+    Object.defineProperty(globalThis, "navigator", { value: nav, configurable: true });
+    const config = { website: "11111111-1111-4111-8111-111111111111", origin: "http://localhost:3001", hostnames: ["localhost"] };
+    try {
+      assert.equal(loadTracker(config), null);
+      assert.equal(loads, 0);
+      assert.equal(setPreference("allowed"), true);
+      location.pathname = "/confirm";
+      assert.equal(loadTracker(config), null);
+      location.pathname = "/privacy";
+      await loadTracker(config);
+      trackPage();
+      assert.equal(loads, 1);
+      assert.equal(sent.length, 1);
+      trackEvent({ name: "inquiry_submitted" });
+      assert.equal(sent.length, 2);
+      location.pathname = "/confirm";
+      trackPage();
+      assert.equal(sent.length, 2);
+      location.pathname = "/privacy";
+      nav.globalPrivacyControl = true;
+      trackPage();
+      assert.equal(sent.length, 2);
+      nav.globalPrivacyControl = false;
+      storageBlocked = true;
+      assert.equal(setPreference("denied"), false);
+      storageBlocked = false;
+      trackPage();
+      assert.equal(sent.length, 2);
+      assert.equal(setPreference("denied"), true);
+      trackPage();
+      assert.equal(sent.length, 2);
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
     }
   });
 

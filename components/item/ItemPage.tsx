@@ -10,7 +10,7 @@ import { db } from "@/lib/db";
 import { formMeaning, formWithCode, itemLabels } from "@/lib/plain";
 import { dayET, exactET } from "@/lib/time";
 import { currentUser } from "@/lib/web/request";
-import { CopyLink, SummaryBody, SummaryLoader } from "./ItemClient";
+import { CopyLink, OriginalLink, SummaryBody, SummaryLoader } from "./ItemClient";
 
 /** The page for one filing or one press release: the summary first, then the way to the original. */
 export async function ItemPage({ item }: { item: FeedItem }) {
@@ -63,9 +63,11 @@ export async function ItemPage({ item }: { item: FeedItem }) {
           </section>
 
           <div className="flex flex-wrap gap-2.5">
-            <a href={item.originalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-dark btn-lg min-h-12">Read the original on {item.sourceName} ↗</a>
+            <OriginalLink href={item.originalUrl} kind={item.kind} source={item.kind === "filing" ? "sec" : "other"}
+              className="btn btn-dark btn-lg min-h-12">Read the original on {item.sourceName} ↗</OriginalLink>
             {original?.exhibitUrl && (
-              <a href={original.exhibitUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline btn-lg min-h-12 text-[15px] font-bold">The press release on SEC.gov ↗</a>
+              <OriginalLink href={original.exhibitUrl} kind={item.kind} source="sec"
+                className="btn btn-outline btn-lg min-h-12 text-[15px] font-bold">The press release on SEC.gov ↗</OriginalLink>
             )}
             <CopyLink />
           </div>

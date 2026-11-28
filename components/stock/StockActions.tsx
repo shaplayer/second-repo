@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { resetPersonalizedFeedCaches } from "@/lib/feed-query";
+import { trackEvent } from "@/lib/analytics/client";
 
 /** "+ My stocks": one click when signed in; otherwise it leads to sign-in and back. */
 export function FollowButton({ cik, ticker, signedIn, inList }: { cik: number; ticker: string | null; signedIn: boolean; inList: boolean }) {
@@ -22,6 +23,7 @@ export function FollowButton({ cik, ticker, signedIn, inList }: { cik: number; t
       body: JSON.stringify(on ? { cik, remove: true } : { cik, alerts: true, source: `stock:${ticker ?? cik}` }),
     }).catch(() => null);
     if (res?.ok) {
+      if (!on) trackEvent({ name: "follow_requested", data: { placement: "stock" } });
       setOn(!on);
       await resetPersonalizedFeedCaches(client);
       router.refresh();

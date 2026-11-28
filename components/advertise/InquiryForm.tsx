@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { trackEvent } from "@/lib/analytics/client";
 
 /** Must match the list in app/api/inquiry/route.ts. */
 const PACKAGES = ["Featured news", "Sponsored alert", "Campaign"] as const;
@@ -40,6 +41,7 @@ export function InquiryForm() {
         setMessage(data.error ?? "That didn't go through. Please try again.");
         return;
       }
+      trackEvent({ name: "inquiry_submitted" });
       setState("done");
     } catch {
       setState("error");
