@@ -15,3 +15,4 @@ backfill-report-*.json
 *.tar.gz
 *.txt
 *audit_*.md
+archive.sh
