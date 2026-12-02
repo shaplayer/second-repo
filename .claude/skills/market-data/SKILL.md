@@ -33,4 +33,5 @@ put a job on a list (`markViewed`, `requestSummary`) for the worker to do.
   meaning and a category. Never show a form code on its own.
 - A new source: a row in `news_sources` (a new migration file), its feed in `lib/ingest/press.ts`,
   and a note in `terms_note` of what was agreed.
-- Schema changes are new files in `supabase/migrations/`. Test on a local throwaway Postgres only.
+- Schema changes are new files in `supabase/migrations/`. Do not add a repository-managed local
+  Postgres test database; the standard test suite uses `fakeDb`.
