@@ -22,8 +22,8 @@ design is the canvas named in decision 8. `docs/RUNBOOK.md` has the steps the ow
 - Open every database connection with `connectionConfig()` (`lib/db/connect.ts`): it encrypts any connection that
   leaves this machine. New tables give the `anon` and `authenticated` roles no rights (see the newest migration).
 - Never connect to a production database from a development or agent session, and never use the Supabase MCP tools on
-  the live project. Test against a local throwaway Postgres: `npm run test:db` creates and drops its own databases and
-  refuses any host that is not local.
+  the live project. Database-facing unit tests use `fakeDb`; `npm test` does not require a database. `npm run dev:seed`
+  uses local Postgres only.
 - SEC requests always send `SEC_USER_AGENT` (the real company name and a monitored email; there is no default) and stay
   under 8 requests a second in total.
 - Never commit `.env` or paste keys into code, docs or chat.

@@ -1,7 +1,7 @@
--- LOCAL TESTING ONLY. Never run this on Supabase.
+-- LOCAL DEVELOPMENT ONLY. Never run this on Supabase.
 --
--- A real Supabase project already has these objects. A plain local Postgres does not, so the test
--- harness (scripts/test-db.ts) applies this file first; after that the files in supabase/migrations/
+-- A real Supabase project already has these objects. A plain local Postgres does not, so the local
+-- seed script (scripts/dev-seed.ts) applies this file first; after that the files in supabase/migrations/
 -- run unchanged. It also copies Supabase's habit of granting table access to the API roles, so that
 -- row-level security is what actually decides who can read a row, as on the live project.
 
