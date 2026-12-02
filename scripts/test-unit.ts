@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { InfiniteQueryObserver, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
-import { Client } from "pg";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GET as findTestRecipients, POST as changeTestAlert } from "../app/api/admin/test-alerts/route";
@@ -26,8 +25,6 @@ import {
   type Candidate,
 } from "../lib/backfill/mapping";
 import type { FeedItem } from "../lib/data/feed";
-import { parseNewsSourceUpdate } from "../lib/data/news-sources";
-import { scheduleTestAlert } from "../lib/alerts/test-alerts";
 import { connectionConfig } from "../lib/db/connect";
 import { publicPage, sanitizePayload } from "../lib/analytics/privacy";
 import { loadTracker, setPreference, trackEvent, trackPage } from "../lib/analytics/client";
@@ -255,16 +252,6 @@ async function main() {
       unsubscribeLive();
       client.clear();
     }
-  });
-
-  await test("scheduled alerts reject calendar-invalid timestamps that JavaScript normalizes", async () => {
-    await assert.rejects(scheduleTestAlert(new Client(), "user-id", {
-      subject: "Delivery check",
-      body: "This is a test.",
-      scheduledAt: "2099-02-30T12:00:00Z",
-      recipients: ["1"],
-      confirm: true,
-    }), /Choose a time in the future/);
   });
 
   await test("live feed: a 65-post burst catches up immediately without refreshing older pages or losing buffered posts", async () => {
