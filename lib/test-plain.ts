@@ -1,7 +1,7 @@
 /** Tests for the plain-English filing labels and headlines. Run with `npm test`. */
 import assert from "node:assert/strict";
-import { filingCategory, formLabel, formWithCode, plainHeadline } from "../lib/plain";
-import { finish, test } from "./testing";
+import { filingCategory, formLabel, formWithCode, plainHeadline } from "./plain";
+import { finish, test } from "../scripts/testing";
 
 async function main() {
   console.log("plain filing tests");
