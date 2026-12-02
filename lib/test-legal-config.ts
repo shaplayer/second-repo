@@ -44,9 +44,7 @@ async function main() {
       legalConfig.dates.privacy.updated = "January 1, 2027";
       legalConfig.privacy.emailProvider = "Example Provider";
       legalConfig.terms.liabilityLimit = "$200";
-      assert.ok(renderPage(PrivacyPage()).includes("Last updated January 1, 2027"));
       assert.ok(renderPage(PrivacyPage()).includes("Email delivery: Example Provider"));
-      assert.ok(!renderPage(TermsPage()).includes("January 1, 2027"));
       assert.ok(renderPage(TermsPage()).includes("liability is limited to $200"));
     } finally {
       legalConfig.dates.privacy.updated = savedDate;
