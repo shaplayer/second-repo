@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { finish,test } from "../../scripts/testing";
-import { createSecClient,SEC_PAUSE_MS,SecHttpError } from "../sec/client";
-import { SecUserAgentError } from "../sec/user-agent";
+import { createSecClient,SEC_PAUSE_MS,SecHttpError } from "./client";
+import { SecUserAgentError } from "./user-agent";
 
 const UA = "Acme Research LLC sec-contact@acme-research.com";
 type Call = { url: string; headers: Record<string, string>; at: number };
@@ -246,7 +246,7 @@ async function main() {
     assert.equal(await c.text("https://www.sec.gov/Archives/utf8"), "café ’");
     await assert.rejects(c.json("https://data.sec.gov/x.json"), /not JSON/);
   });
-  if (!finish("test-sec-client.ts")) process.exit(1);
+  if (!finish("test-client.ts")) process.exit(1);
 }
 
 main().catch((error) => { console.error(error); process.exit(1); });

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { finish,test } from "../../scripts/testing";
-import { currentFeedUrl,newYorkDate,parseCurrentFeed } from "../sec/current-feed";
-import { documentsFromFolder,filingFolderUrl,filingIndexUrl,parseFilingIndexHtml,parseFolderJson,pickPressRelease,pickPrimary,rawXmlUrl } from "../sec/filing-index";
-import { insiderSummary,parseForm4,plainName,plainTitle,roundMoney,sharePrice } from "../sec/form4";
-import { companyAtomUrl,companyFactsUrl,newYorkClockToIso,parseCompanyAtom,parseSubmissions,submissionsUrl } from "../sec/submissions";
-import { htmlToText,releaseTitle } from "../sec/text";
+import { currentFeedUrl,newYorkDate,parseCurrentFeed } from "./current-feed";
+import { documentsFromFolder,filingFolderUrl,filingIndexUrl,parseFilingIndexHtml,parseFolderJson,pickPressRelease,pickPrimary,rawXmlUrl } from "./filing-index";
+import { insiderSummary,parseForm4,plainName,plainTitle,roundMoney,sharePrice } from "./form4";
+import { companyAtomUrl,companyFactsUrl,newYorkClockToIso,parseCompanyAtom,parseSubmissions,submissionsUrl } from "./submissions";
+import { htmlToText,releaseTitle } from "./text";
 
 const fx = (name: string) => readFileSync(`lib/sec/fixtures/${name}`, "utf8");
 const ARCHIVES = "https://www.sec.gov/Archives/edgar/data";

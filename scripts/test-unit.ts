@@ -1,47 +1,22 @@
 /** Tests for the pure rules: no network, no database. Run with `npm test`. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { InfiniteQueryObserver, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { GET as findTestRecipients, POST as changeTestAlert } from "../app/api/admin/test-alerts/route";
-import { POST as createApiKey } from "../app/api/admin/api-keys/route";
-import { POST as createLegacyApiKey } from "../app/api/admin/pick-api-keys/route";
-import { POST as savePick } from "../app/api/admin/pick/route";
-import { POST as saveNewsSource } from "../app/api/admin/news-sources/route";
+import { InfiniteQueryObserver, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { GET as loadAdminData } from "../app/api/admin/data/[section]/route";
-import { NewsSourceForm } from "../components/admin/NewsSourceForm";
-import { adminOptions, adminKey, AdminRequestError, recipientOptions } from "../lib/admin-query";
 import {
   categoriesFromAppPrefs,
   derivedToken,
-  mergeCandidates,
   newsSourceKey,
-  parseSecArchiveUrl,
-  secIndexUrl,
   sortCategories,
   summaryKind,
   BASIC_SUMMARY_WHY,
   type Candidate,
 } from "../lib/backfill/mapping";
 import type { FeedItem } from "../lib/data/feed";
-import { connectionConfig } from "../lib/db/connect";
-import { publicPage, sanitizePayload } from "../lib/analytics/privacy";
-import { loadTracker, setPreference, trackEvent, trackPage } from "../lib/analytics/client";
 import { groupInsiderTrades, insiderGroupText } from "../lib/feed-groups";
 import { resetPersonalizedFeedCaches, feedKey, feedOptions, liveFeedKey, liveFeedOptions, prependFeed, refreshDiversifiedFeed, summaryOptions, type FeedData, type FeedFilters, type LiveFeed } from "../lib/feed-query";
 import { describeTarget, parseArgs } from "../lib/db/target";
 import { readMigrations } from "../lib/db/migrate";
-import { normalizeTicker, parseTickerFile, tvSymbol } from "../lib/sec/companies";
-import { secUserAgent, secUserAgentProblem } from "../lib/sec/user-agent";
 import { finish, test } from "./testing";
-
-const cand = (over: Partial<Candidate>): Candidate => ({
-  channel: "email", address: "a@example.org", cik: 320193, categories: ["earnings"], cadence: "instant", status: "active",
-  confirmToken: null, unsubscribeToken: "t".repeat(32), legacyToken: null, oldTokens: ["t".repeat(32)], consentText: null, consentAt: null, consentIp: null,
-  consentUserAgent: null, source: "x", confirmedAt: null, unsubscribedAt: null, createdAt: "2026-06-01T00:00:00.000000Z",
-  legacy: { source: "x" }, ...over,
-});
 
 const feedPost = (n: number): FeedItem => ({
   id: `n:${n}`, kind: "release", cik: 320193, ticker: "AAPL", company: "Apple", category: "press",
@@ -71,57 +46,6 @@ async function main() {
       if (savedDb === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = savedDb;
     }
-  });
-
-  await test("tickers are normalised to BRK.B style", () => {
-    assert.equal(normalizeTicker("brk-b"), "BRK.B");
-    assert.equal(normalizeTicker(" $aapl "), "AAPL");
-    assert.equal(normalizeTicker("BAD TICKER!"), null);
-    assert.equal(normalizeTicker(""), null);
-    assert.equal(normalizeTicker(null), null);
-    assert.equal(normalizeTicker("TOOLONGTICKER"), null);
-  });
-
-  await test("TradingView symbols: Nasdaq and OTC get a prefix, NYSE is left for TradingView to resolve", () => {
-    assert.equal(tvSymbol("AAPL", "Nasdaq"), "NASDAQ:AAPL");
-    assert.equal(tvSymbol("CPLMF", "OTC"), "OTC:CPLMF");
-    assert.equal(tvSymbol("BRK.B", "NYSE"), "BRK.B");
-    assert.equal(tvSymbol("NOEX", null), null);
-  });
-
-  await test("the SEC ticker file: first ticker is the main one, bad lines are skipped and counted", () => {
-    const p = parseTickerFile(JSON.parse(readFileSync("scripts/fixtures/company_tickers_exchange.sample.json", "utf8")));
-    assert.equal(p.tickers.length, 10);
-    assert.equal(p.companies, 8);
-    assert.deepEqual(p.skipped.map((s) => s.reason).sort(), ["bad CIK", "bad ticker", "ticker listed twice"]);
-    const by = new Map(p.tickers.map((t) => [t.ticker, t]));
-    assert.equal(by.get("GOOGL")!.isPrimary, true);
-    assert.equal(by.get("GOOG")!.isPrimary, false);
-    assert.equal(by.get("BRK.B")!.isPrimary, true);
-    assert.equal(by.get("BRK.A")!.cik, 1067983);
-    assert.equal(by.get("NOEX")!.exchange, null);
-    assert.throws(() => parseTickerFile({ nope: true }), /Not the SEC ticker file/);
-    assert.throws(() => parseTickerFile({ fields: ["cik", "name"], data: [] }), /no "ticker" column/);
-  });
-
-  await test("SEC archive links give the company and accession numbers; anything else is refused", () => {
-    assert.deepEqual(
-      parseSecArchiveUrl("https://www.sec.gov/Archives/edgar/data/320193/000032019326000018/aapl-20260627.htm"),
-      { cik: 320193, accession: "0000320193-26-000018" },
-    );
-    assert.deepEqual(
-      parseSecArchiveUrl("https://www.sec.gov/Archives/edgar/data/9000001/000900000126000041/0009000001-26-000041-index.htm"),
-      { cik: 9000001, accession: "0009000001-26-000041" },
-    );
-    assert.equal(parseSecArchiveUrl("https://example.com/Archives/edgar/data/1/000000000126000001/x.htm"), null);
-    assert.equal(parseSecArchiveUrl("http://www.sec.gov/Archives/edgar/data/1/000000000126000001/x.htm"), null);
-    assert.equal(parseSecArchiveUrl("https://www.sec.gov.evil.example/Archives/edgar/data/1/000000000126000001/"), null);
-    assert.equal(parseSecArchiveUrl("https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent"), null);
-    assert.equal(parseSecArchiveUrl(null), null);
-    assert.equal(
-      secIndexUrl(320193, "0000320193-26-000018"),
-      "https://www.sec.gov/Archives/edgar/data/320193/000032019326000018/0000320193-26-000018-index.htm",
-    );
   });
 
   await test("news sources: known wires map to keys, the old sample feed does not", () => {
