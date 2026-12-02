@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/legal/LegalPage";
+import { legalConfig } from "@/lib/legal-config";
 
 export const metadata: Metadata = {
   title: "Terms of use",
@@ -12,8 +13,8 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of use"
-      updated="Last updated [DATE] · Effective [DATE]"
-      intro="These terms are the agreement between you and [COMPANY LEGAL NAME] for using BigStocks, including the website, emails and text alerts. By using BigStocks you agree to them."
+      updated={`Last updated ${legalConfig.dates.terms.updated} · Effective ${legalConfig.dates.terms.effective}`}
+      intro={`These terms are the agreement between you and ${legalConfig.companyName} for using BigStocks, including the website, emails and text alerts. By using BigStocks you agree to them.`}
     >
       <LegalSection title="Who can use BigStocks">
         <p>
@@ -24,7 +25,7 @@ export default function TermsPage() {
       <LegalSection title="Your account">
         <p>
           You sign in with a link sent to your email. Keep access to your email secure; you are responsible for activity on your account. Tell
-          us at [SUPPORT@EMAIL] if you think someone else used it.
+          us at {legalConfig.supportEmail} if you think someone else used it.
         </p>
       </LegalSection>
       <LegalSection title="Free service">
@@ -64,14 +65,14 @@ export default function TermsPage() {
       <LegalSection title="Disclaimers and limits on liability">
         <p>
           BigStocks is provided &quot;as is&quot; and &quot;as available&quot;, without warranties of any kind. To the fullest extent the law
-          allows, [COMPANY LEGAL NAME] is not liable for indirect, incidental or consequential damages, or for trading losses, and our total
-          liability is limited to [$100].
+          allows, {legalConfig.companyName} is not liable for indirect, incidental or consequential damages, or for trading losses, and our total
+          liability is limited to {legalConfig.terms.liabilityLimit}.
         </p>
       </LegalSection>
       <LegalSection title="Disputes and governing law">
         <p>
-          These terms are governed by the laws of [STATE], without regard to conflict-of-law rules. Disputes will be resolved in the courts of
-          [COUNTY, STATE] [or by arbitration; describe if used].
+          These terms are governed by the laws of {legalConfig.terms.state}, without regard to conflict-of-law rules. Disputes will be resolved in the courts of{" "}
+          {legalConfig.terms.courtLocation} {legalConfig.terms.arbitration}.
         </p>
       </LegalSection>
       <LegalSection title="Changes to these terms">

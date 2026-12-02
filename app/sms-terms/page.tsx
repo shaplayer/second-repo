@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalCallout, LegalPage, LegalSection } from "@/components/legal/LegalPage";
 import { smsEnabled } from "@/lib/config";
+import { legalConfig } from "@/lib/legal-config";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -15,7 +16,7 @@ export default function SmsTermsPage() {
   return (
     <LegalPage
       title="SMS terms"
-      updated="Last updated [DATE] · Effective [DATE]"
+      updated={`Last updated ${legalConfig.dates.smsTerms.updated} · Effective ${legalConfig.dates.smsTerms.effective}`}
       intro="How BigStocks text alerts work, what they cost, and how to stop them at any time."
       notice={smsEnabled() ? undefined : (
         <>
@@ -38,7 +39,7 @@ export default function SmsTermsPage() {
       </LegalSection>
       <LegalSection title="How often">
         <p>
-          Up to [3] messages per day, typically one free pick on trading mornings plus news on stocks you follow. Volume depends on how many
+          Up to {legalConfig.smsTerms.messagesPerDay} messages per day, typically one free pick on trading mornings plus news on stocks you follow. Volume depends on how many
           stocks you follow and how much news they post.
         </p>
       </LegalSection>
@@ -48,7 +49,7 @@ export default function SmsTermsPage() {
       <LegalSection title="Stop, help and quiet hours">
         <ul>
           <li>Reply <strong>STOP</strong> to any message to cancel. You will get one final confirmation text and no more.</li>
-          <li>Reply <strong>HELP</strong> for help, or email [SUPPORT@EMAIL].</li>
+          <li>Reply <strong>HELP</strong> for help, or email {legalConfig.supportEmail}.</li>
           <li>You can set no-texts-at-night hours in <Link href="/settings">Alert settings</Link>.</li>
         </ul>
       </LegalSection>

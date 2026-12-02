@@ -1,8 +1,9 @@
 // DRAFT TEMPLATE. The four legal pages built with this file are drafts awaiting the owner's lawyer.
-// The [BRACKETS] in their text are for the owner to fill in: keep them visible exactly as written.
+// The owner fills in the values in lib/legal-config.ts; unresolved values remain visible in brackets.
 import Link from "next/link";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { Shell } from "@/components/site/Shell";
+import { legalConfig } from "@/lib/legal-config";
 
 const PAGES = [
   { href: "/disclaimer", label: "Disclaimer" },
@@ -74,7 +75,9 @@ export function LegalPage({ title, updated, intro, draft = true, notice, childre
         <section aria-label="Questions" className="card-dark mt-2.5 flex flex-wrap items-center gap-3 rounded-3xl px-5 py-[22px] md:px-6">
           <span className="flex min-w-0 flex-[1_1_300px] flex-col gap-0.5">
             <strong className="text-[17px]">Questions?</strong>
-            <span className="text-sm text-dark-muted">Email [LEGAL@EMAIL] or write to [COMPANY LEGAL NAME], [POSTAL ADDRESS].</span>
+            <span className="text-sm text-dark-muted">
+              Email {legalConfig.legalEmail} or write to {legalConfig.companyName}, {legalConfig.postalAddress}.
+            </span>
           </span>
           <span className="flex flex-wrap gap-2">
             {PAGES.map((p) => (

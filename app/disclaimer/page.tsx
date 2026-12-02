@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalCallout, LegalPage, LegalSection } from "@/components/legal/LegalPage";
+import { legalConfig } from "@/lib/legal-config";
 
 export const metadata: Metadata = {
   title: "Disclaimer",
@@ -12,13 +13,13 @@ export default function DisclaimerPage() {
   return (
     <LegalPage
       title="Disclaimer"
-      updated="Last updated [DATE] · Effective [DATE]"
+      updated={`Last updated ${legalConfig.dates.disclaimer.updated} · Effective ${legalConfig.dates.disclaimer.effective}`}
       intro="BigStocks publishes news, plain-English summaries, a health check and free stock picks. It is information, not advice. Please read this before you act on anything you see here."
     >
       <LegalSection title="Not investment advice">
         <LegalCallout>Nothing on BigStocks, in our emails or in our texts is a recommendation to buy, sell or hold any security.</LegalCallout>
         <p>
-          [COMPANY LEGAL NAME] is not a registered investment adviser or broker-dealer. We do not know your finances, goals or risk tolerance.
+          {legalConfig.companyName} is not a registered investment adviser or broker-dealer. We do not know your finances, goals or risk tolerance.
           Talk to a licensed professional before you invest.
         </p>
       </LegalSection>
@@ -36,8 +37,8 @@ export default function DisclaimerPage() {
         </p>
         <ul>
           <li>Sponsored items are never mixed with or counted as our free picks.</li>
-          <li>We do not trade a stock we are paid to feature [for X days before and after]. [Describe your policy.]</li>
-          <li>[COMPANY LEGAL NAME], its owners and staff may hold positions in securities mentioned. [Describe your holdings policy.]</li>
+          <li>We do not trade a stock we are paid to feature {legalConfig.disclaimer.tradingWindow}. {legalConfig.disclaimer.tradingPolicy}</li>
+          <li>{legalConfig.companyName}, its owners and staff may hold positions in securities mentioned. {legalConfig.disclaimer.holdingsPolicy}</li>
         </ul>
       </LegalSection>
       <LegalSection title="News, filings and AI summaries">
@@ -70,7 +71,7 @@ export default function DisclaimerPage() {
       </LegalSection>
       <LegalSection title="Your responsibility">
         <p>
-          You are solely responsible for your investment decisions. To the fullest extent the law allows, [COMPANY LEGAL NAME] is not liable for
+          You are solely responsible for your investment decisions. To the fullest extent the law allows, {legalConfig.companyName} is not liable for
           any loss from using or relying on BigStocks. See our <Link href="/terms">Terms of use</Link> for the full terms.
         </p>
       </LegalSection>

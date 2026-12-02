@@ -448,8 +448,14 @@ worker line should say "Working". Run the rehearsal copy (A5) during this time.
 ### B5. Fill in the legal pages
 
 `/disclaimer`, `/privacy`, `/terms` and `/sms-terms` are draft templates with `[BRACKETS]` to fill
-in. Have your lawyer review them before the switch-over. They are in `app/disclaimer/page.tsx`,
-`app/privacy/page.tsx`, `app/terms/page.tsx` and `app/sms-terms/page.tsx`.
+in. Fill in the shared and page-specific values in `lib/legal-config.ts`; the postal address comes
+from `COMPANY_POSTAL_ADDRESS` in `.env`. Unfilled values remain visible in brackets. Each page has
+its own last-updated and effective dates. Policy wording, provider descriptions and optional
+arbitration must reflect the actual business and be reviewed by your lawyer; setting a value does
+not approve the draft. Rebuild and restart the app after changing these values or the postal address,
+as pages may be rendered at build time. Have your lawyer review the completed pages before the
+switch-over. Their text is in `app/disclaimer/page.tsx`, `app/privacy/page.tsx`,
+`app/terms/page.tsx` and `app/sms-terms/page.tsx`.
 
 ### B6. The switch-over
 

@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalCallout, LegalPage, LegalSection } from "@/components/legal/LegalPage";
+import { legalConfig } from "@/lib/legal-config";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -12,7 +13,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="Last updated [DATE] · Effective [DATE]"
+      updated={`Last updated ${legalConfig.dates.privacy.updated} · Effective ${legalConfig.dates.privacy.effective}`}
       intro="This policy explains what we collect when you use BigStocks or sign up for alerts, why, who we share it with, and the choices you have."
     >
       <LegalSection title="What we collect">
@@ -37,10 +38,10 @@ export default function PrivacyPage() {
         <LegalCallout>We do not sell your personal information, and we do not share your phone number with sponsors.</LegalCallout>
         <p>We share it only with service providers who help us run BigStocks, under contracts that limit their use of it:</p>
         <ul>
-          <li>Email delivery: [EMAIL PROVIDER]</li>
-          <li>Text messages: [SMS PROVIDER]</li>
-          <li>Hosting and database: [HOSTING PROVIDER], [DATABASE PROVIDER]</li>
-          <li>Analytics: [ANALYTICS PROVIDER, if any]</li>
+          <li>Email delivery: {legalConfig.privacy.emailProvider}</li>
+          <li>Text messages: {legalConfig.privacy.smsProvider}</li>
+          <li>Hosting and database: {legalConfig.privacy.hostingProvider}, {legalConfig.privacy.databaseProvider}</li>
+          <li>Analytics: {legalConfig.privacy.analyticsProvider}</li>
           <li>Price charts: TradingView (its widgets may set their own cookies)</li>
         </ul>
         <p>
@@ -50,7 +51,7 @@ export default function PrivacyPage() {
       </LegalSection>
       <LegalSection title="Cookies">
         <p>
-          We use cookies needed to keep you signed in and remember your settings, and [analytics cookies]. Embedded TradingView charts may set
+          We use cookies needed to keep you signed in and remember your settings, and {legalConfig.privacy.analyticsCookies}. Embedded TradingView charts may set
           their own cookies. You can block cookies in your browser; some features may stop working.
         </p>
       </LegalSection>
@@ -59,26 +60,26 @@ export default function PrivacyPage() {
           <li>Change what you get, or turn off email or text, in <Link href="/settings">Alert settings</Link>.</li>
           <li>Unsubscribe from any email with the link at the bottom.</li>
           <li>Reply STOP to any text to stop texts; HELP for help.</li>
-          <li>Ask us to access, correct or delete your information by emailing [PRIVACY@EMAIL].</li>
+          <li>Ask us to access, correct or delete your information by emailing {legalConfig.privacyEmail}.</li>
         </ul>
       </LegalSection>
       <LegalSection title="Your state privacy rights">
         <p>
           Depending on where you live (for example California, Colorado, Connecticut, Virginia), you may have the right to know, access,
           correct and delete your personal information, and to opt out of its sale or use for targeted advertising. We do not sell personal
-          information. To use these rights, email [PRIVACY@EMAIL]. We will not treat you differently for using them.
+          information. To use these rights, email {legalConfig.privacyEmail}. We will not treat you differently for using them.
         </p>
       </LegalSection>
       <LegalSection title="How long we keep it">
         <p>
           We keep your account and alert settings while you use BigStocks. After you unsubscribe from everything, we delete or anonymize them
-          within [X days], except consent and opt-out records, which we keep for [X years] as the law requires.
+          within {legalConfig.privacy.deletionPeriod}, except consent and opt-out records, which we keep for {legalConfig.privacy.consentRetentionPeriod} as the law requires.
         </p>
       </LegalSection>
       <LegalSection title="Security">
         <p>
           We use encryption in transit, access controls and limited staff access. No system is perfectly secure; please tell us at
-          [SECURITY@EMAIL] if you see a problem.
+          {" "}{legalConfig.securityEmail} if you see a problem.
         </p>
       </LegalSection>
       <LegalSection title="Children">
