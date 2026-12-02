@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "tsx scripts/test-plain.ts && tsx lib/auth/test-accounts.ts && tsx scripts/test-unit.ts && tsx scripts/test-health.ts && tsx scripts/test-ingest.ts && tsx scripts/test-benzinga-stream.ts --if-available && tsx scripts/test-db.ts --if-available && tsx scripts/test-alerts.ts --if-available && tsx scripts/test-summaries.ts --if-available && tsx scripts/test-worker.ts --if-available",
+    "test": "tsx scripts/test-plain.ts && tsx lib/auth/test-accounts.ts && tsx lib/auth/test-api-keys.ts && tsx lib/auth/test-secret.ts && tsx scripts/test-fake-db.ts && tsx scripts/test-unit.ts && tsx scripts/test-health.ts && tsx scripts/test-ingest.ts && tsx scripts/test-benzinga-stream.ts --if-available && tsx scripts/test-db.ts --if-available && tsx scripts/test-alerts.ts --if-available && tsx scripts/test-summaries.ts --if-available && tsx scripts/test-worker.ts --if-available",
     "test:coverage": "c8 --all --src lib --include 'lib/**/*.ts' --extension .ts --exclude '**/test-*.ts' --exclude-after-remap --reporter=text --reporter=html --reporter=lcov --reporter=cobertura npm test",
     "test:db": "tsx scripts/test-db.ts",
     "db:migrate": "tsx scripts/migrate.ts",

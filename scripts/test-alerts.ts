@@ -9,7 +9,7 @@ import { Client } from "pg";
 import { GET as listPicksApi, POST as createPickApi } from "../app/api/v1/picks/route";
 import { createApiKey } from "../lib/auth/api-keys";
 import { signInVerifiedEmail } from "../lib/auth/accounts";
-import { sha256Hex, sign, verify } from "../lib/auth/secret";
+import { sha256Hex } from "../lib/auth/secret";
 import { matchNewItems } from "../lib/alerts/match";
 import { sendDigests, sendQueuedAlerts } from "../lib/alerts/send";
 import { cancelTestAlert, scheduleTestAlert, sendTestAlerts } from "../lib/alerts/test-alerts";
@@ -75,67 +75,7 @@ async function main() {
 
   console.log("alert tests");
 
-  await test("signed values: wrong purpose, tampering and expiry are all refused", () => {
-    const s = sign("a@example.org|1,2", "undo", 1000, 1_000_000);
-    assert.equal(verify(s, "undo", 1_000_500), "a@example.org|1,2");
-    assert.equal(verify(s, "other", 1_000_500), null);
-    assert.equal(verify(s, "undo", 1_001_001), null);
-    assert.equal(verify(s.replace(/.$/, (c) => (c === "A" ? "B" : "A")), "undo", 1_000_500), null);
-    assert.equal(verify("nonsense", "undo"), null);
-    assert.equal(verify(null, "undo"), null);
-  });
-
   const ran = await withTestDatabase("alerts", async (db, url) => {
-    await test("pick API keys authenticate list and create requests and reject errors", async () => {
-      const savedUrl = process.env.DATABASE_URL;
-      process.env.DATABASE_URL = url;
-      try {
-        const { rows } = await db.query<{ id: string }>(
-          `insert into public.users (email, is_admin) values ('api-admin@example.org', true) returning id::text`,
-        );
-        const key = await createApiKey(db, "Test application", rows[0].id);
-        assert.equal(await num(db, `select count(*) from public.api_keys where key_hash = $1`, [key]), 0);
-        assert.equal(await num(db, `select count(*) from public.api_keys where key_hash = $1`, [sha256Hex(key)]), 1);
-        const headers = { authorization: `Bearer ${key}`, "content-type": "application/json" };
-        const request = (body: object, extraHeaders: Record<string, string> = {}) => new Request("http://localhost:3000/api/v1/picks", {
-          method: "POST", headers: { ...headers, ...extraHeaders }, body: JSON.stringify(body),
-        });
-        const input = { ticker: "MSFT", title: "Microsoft quarterly results", sponsored: false, ownsShares: false, confirm: true };
-        assert.equal((await listPicksApi(new Request("http://localhost:3000/api/v1/picks"))).status, 401);
-        assert.equal((await createPickApi(request(input, { authorization: "Bearer invalid" }))).status, 401);
-        assert.equal((await createPickApi(request(input, { origin: "https://other.example" }))).status, 403);
-        assert.equal((await createPickApi(request({ ...input, confirm: false }))).status, 400);
-        assert.equal((await createPickApi(request({ ...input, sponsored: true, payer: "Sponsor", amount: "", form: "cash" }))).status, 400);
-        for (const field of ["payer", "amount", "form", "startDate"] as const) {
-          assert.equal((await createPickApi(request({ ...input, [field]: "Unexpected" }))).status, 400, field);
-        }
-        const sponsoredInput = { ...input, sponsored: true, payer: "Sponsor", amount: "$1,000", form: "cash" };
-        assert.equal((await createPickApi(request(sponsoredInput))).status, 400);
-        assert.equal((await createPickApi(request({ ...sponsoredInput, startDate: "2026-02-30" }))).status, 400);
-        const scheduled = await createPickApi(request({ ...sponsoredInput, startDate: "2099-07-01" }));
-        assert.equal(scheduled.status, 200);
-        const scheduledPick = await scheduled.json();
-        assert.equal(scheduledPick.startsAt, "2099-07-01T04:00:00.000Z");
-        assert.equal(await getPick(db, scheduledPick.id), null);
-        assert.equal((await createPickApi(request({ ...input, ticker: "NOPE" }))).status, 400);
-        const created = await createPickApi(request(input));
-        assert.equal(created.status, 200);
-        const pick = await created.json();
-        assert.equal(pick.ticker, "MSFT");
-        const listed = await listPicksApi(new Request("http://localhost:3000/api/v1/picks", { headers }));
-        assert.equal(listed.status, 200);
-        const listedPicks = (await listed.json()).picks;
-        assert.ok(listedPicks.some((p: { id: string }) => p.id === pick.id));
-        assert.ok(listedPicks.some((p: { id: string }) => p.id === scheduledPick.id));
-        await db.query(`update public.picks set matched_at = now() where id = $1`, [pick.id]);
-      } finally {
-        await appDb().end();
-        await db.query(`delete from public.api_keys where created_by in (select id from public.users where email = 'api-admin@example.org')`);
-        await db.query(`delete from public.users where email = 'api-admin@example.org'`);
-        if (savedUrl === undefined) delete process.env.DATABASE_URL;
-        else process.env.DATABASE_URL = savedUrl;
-      }
-    });
 
     /* ------------------------------------------------------------- sign-up */
     let confirmToken = "";
