@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "tsx scripts/test-unit.ts && tsx scripts/test-health.ts && tsx scripts/test-ingest.ts && tsx scripts/test-benzinga-stream.ts --if-available && tsx scripts/test-db.ts --if-available && tsx scripts/test-alerts.ts --if-available && tsx scripts/test-summaries.ts --if-available && tsx scripts/test-worker.ts --if-available",
+    "test": "tsx scripts/test-plain.ts && tsx lib/auth/test-accounts.ts && tsx scripts/test-unit.ts && tsx scripts/test-health.ts && tsx scripts/test-ingest.ts && tsx scripts/test-benzinga-stream.ts --if-available && tsx scripts/test-db.ts --if-available && tsx scripts/test-alerts.ts --if-available && tsx scripts/test-summaries.ts --if-available && tsx scripts/test-worker.ts --if-available",
+    "test:coverage": "c8 --all --src lib --include 'lib/**/*.ts' --extension .ts --exclude '**/test-*.ts' --exclude-after-remap --reporter=text --reporter=html npm test",
     "test:db": "tsx scripts/test-db.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "companies:load": "tsx scripts/load-companies.ts",
@@ -42,6 +43,7 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@types/ws": "^8.18.1",
+    "c8": "^12.0.0",
     "tailwindcss": "4.1.18",
     "typescript": "5.9.3"
   },

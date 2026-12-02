@@ -60,6 +60,13 @@ No database or internet? Preview with fictional sample data (dev only, never in 
 FEED_SAMPLE=1 npm run dev
 ```
 
+## Test coverage
+
+Run `npm run test:coverage` to run the test suite and report coverage for TypeScript files in `lib/`,
+including files not exercised by tests. The terminal shows a summary and `coverage/index.html` has
+the detailed report. Database-dependent tests are skipped when local Postgres is unavailable, so
+their coverage depends on the environment. No coverage threshold is enforced.
+
 ## News not showing? Run the diagnostic
 
 ```bash

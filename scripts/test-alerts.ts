@@ -8,10 +8,7 @@ import assert from "node:assert/strict";
 import { Client } from "pg";
 import { GET as listPicksApi, POST as createPickApi } from "../app/api/v1/picks/route";
 import { createApiKey } from "../lib/auth/api-keys";
-import {
-  consumeLoginToken, createLoginToken, destroySession, getSessionUser, maskEmail, normalizeEmail, peekLoginToken, safeNextPath,
-  signInVerifiedEmail,
-} from "../lib/auth/accounts";
+import { signInVerifiedEmail } from "../lib/auth/accounts";
 import { sha256Hex, sign, verify } from "../lib/auth/secret";
 import { matchNewItems } from "../lib/alerts/match";
 import { sendDigests, sendQueuedAlerts } from "../lib/alerts/send";
@@ -27,7 +24,7 @@ import { db as appDb } from "../lib/db";
 import { getFeed, getFeedItem } from "../lib/data/feed";
 import type { EmailMessage, EmailProvider } from "../lib/email";
 import { allow } from "../lib/limits";
-import { filingCategory, formLabel, formWithCode, plainHeadline } from "../lib/plain";
+import { filingCategory } from "../lib/plain";
 import { finish, test } from "./testing";
 import { withTestDatabase } from "./testing-db";
 
@@ -78,26 +75,6 @@ async function main() {
 
   console.log("alert tests");
 
-  await test("plain-English names: no form code on its own, IPO only for unlisted companies", () => {
-    assert.equal(formLabel("10-Q"), "Quarterly report");
-    assert.equal(formLabel("8-K/A"), "Company news (corrected)");
-    assert.equal(formWithCode("10-Q"), "Quarterly report (10-Q)");
-    assert.equal(formLabel("S-1"), "IPO filing");
-    assert.equal(formLabel("S-1", { listed: true }), "New shares");
-    assert.equal(formLabel("NPORT-P"), null);
-    assert.equal(filingCategory({ form: "8-K", items: ["2.02", "9.01"] }), "earnings");
-    assert.equal(filingCategory({ form: "8-K", items: ["5.02"] }), "news");
-    assert.equal(filingCategory({ form: "4" }), "insider");
-    assert.equal(filingCategory({ form: "S-1" }, { listed: true }), "news");
-    assert.equal(filingCategory({ form: "13F-HR" }), null);
-    assert.equal(plainHeadline({ form: "8-K", items: ["9.01", "5.02", "2.02"] }), "Released earnings results · Executive or board change");
-    assert.equal(plainHeadline({ form: "8-K", items: [] }), "Company news announced");
-    assert.equal(plainHeadline({ form: "10-Q" }), "Quarterly report filed");
-    for (const text of [formLabel("4")!, plainHeadline({ form: "4" }), plainHeadline({ form: "8-K", items: ["2.01"] })]) {
-      assert.ok(!/\b(10-[QK]|8-K)\b/.test(text), text);
-    }
-  });
-
   await test("signed values: wrong purpose, tampering and expiry are all refused", () => {
     const s = sign("a@example.org|1,2", "undo", 1000, 1_000_000);
     assert.equal(verify(s, "undo", 1_000_500), "a@example.org|1,2");
@@ -106,15 +83,6 @@ async function main() {
     assert.equal(verify(s.replace(/.$/, (c) => (c === "A" ? "B" : "A")), "undo", 1_000_500), null);
     assert.equal(verify("nonsense", "undo"), null);
     assert.equal(verify(null, "undo"), null);
-  });
-
-  await test("addresses and next-page links are cleaned up or refused", () => {
-    assert.equal(normalizeEmail("  Jane.Doe+x@Example.ORG "), "jane.doe+x@example.org");
-    assert.equal(normalizeEmail("not an email"), null);
-    assert.equal(normalizeEmail(42), null);
-    assert.equal(maskEmail("jane@gmail.com"), "j•••@gmail.com");
-    assert.equal(safeNextPath("/my-stocks?x=1"), "/my-stocks?x=1");
-    for (const bad of ["//evil.example", "https://evil.example", "/\\evil", "my-stocks", "/a\nb"]) assert.equal(safeNextPath(bad), null, bad);
   });
 
   const ran = await withTestDatabase("alerts", async (db, url) => {
@@ -167,45 +135,6 @@ async function main() {
         if (savedUrl === undefined) delete process.env.DATABASE_URL;
         else process.env.DATABASE_URL = savedUrl;
       }
-    });
-
-    /* ------------------------------------------------------------- sign-in */
-    await test("a sign-in link works once, only its hash is stored, and it creates the account", async () => {
-      const token = await createLoginToken(db, "new@example.org", { nextPath: "/my-stocks", ip: from.ip });
-      assert.equal(await num(db, `select count(*) from public.login_tokens where token_hash = $1`, [token]), 0, "the code itself is never stored");
-      assert.equal(await num(db, `select count(*) from public.login_tokens where token_hash = $1`, [sha256Hex(token)]), 1);
-      assert.deepEqual(await peekLoginToken(db, token), { email: "new@example.org" });
-      assert.equal(await num(db, `select count(*) from public.users`), 0, "looking at the link does not sign anyone in");
-      const first = await consumeLoginToken(db, token, from);
-      assert.ok(first);
-      assert.equal(first.user.email, "new@example.org");
-      assert.equal(first.nextPath, "/my-stocks");
-      assert.equal(await consumeLoginToken(db, token, from), null, "second use is refused");
-      assert.equal(await peekLoginToken(db, token), null);
-      assert.equal((await getSessionUser(db, first.sessionToken))?.id, first.user.id);
-      assert.equal(await num(db, `select count(*) from public.sessions where id_hash = $1`, [first.sessionToken]), 0, "the cookie value is never stored");
-      await destroySession(db, first.sessionToken);
-      assert.equal(await getSessionUser(db, first.sessionToken), null);
-    });
-
-    await test("an expired link, a made-up code and an expired session do nothing", async () => {
-      const token = await createLoginToken(db, "late@example.org");
-      await db.query(`update public.login_tokens set expires_at = now() - interval '1 second' where email = 'late@example.org'`);
-      assert.equal(await consumeLoginToken(db, token), null);
-      assert.equal(await consumeLoginToken(db, "x".repeat(43)), null);
-      assert.equal(await consumeLoginToken(db, "'; drop table users; --"), null);
-      const again = await consumeLoginToken(db, await createLoginToken(db, "late@example.org"));
-      await db.query(`update public.sessions set expires_at = now() - interval '1 second' where user_id = $1`, [again!.user.id]);
-      assert.equal(await getSessionUser(db, again!.sessionToken), null);
-    });
-
-    await test("someone from the old app keeps their account: same email, any letter case, no second account", async () => {
-      const id = "00000000-0000-4000-8000-0000000000aa";
-      await db.query(`insert into public.users (id, email, display_name) values ($1, 'Old.Timer@Example.org', 'Old Timer')`, [id]);
-      const r = await consumeLoginToken(db, await createLoginToken(db, normalizeEmail("OLD.timer@example.org")!));
-      assert.equal(r!.user.id, id);
-      assert.equal(r!.user.displayName, "Old Timer");
-      assert.equal(await num(db, `select count(*) from public.users where lower(email) = 'old.timer@example.org'`), 1);
     });
 
     /* ------------------------------------------------------------- sign-up */
@@ -278,13 +207,6 @@ async function main() {
       assert.deepEqual([other.pending, other.activated], [1, 0]);
       assert.equal(await statusOf(db, "victim@example.org", AAPL), "pending");
     });
-
-    await test("signing in ties earlier subscriptions to the account", async () => {
-      const r = await consumeLoginToken(db, await createLoginToken(db, "ann@example.org"));
-      assert.equal(await num(db, `select count(*) from public.alert_subscriptions where address = 'ann@example.org' and user_id = $1`, [r!.user.id]), 3);
-      assert.equal((await listSubscriptions(db, "ann@example.org")).length, 3);
-    });
-
     /* ------------------------------------------------------- match and send */
     await test("a new filing is matched to active followers of that company who asked for that kind of news, once", async () => {
       await setCategory(db, "dee@example.org", "earnings", false); // Dee does not want earnings
