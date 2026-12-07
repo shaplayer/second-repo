@@ -9,6 +9,52 @@ Run the dry run first, read the output, then run it for real. Nothing is changed
 
 The plan these steps belong to is `docs/MIGRATION_PLAN.md`.
 
+## News Studio CLI (first slice)
+
+This is a trusted-operator, on-demand exception to the worker-only LLM convention. There is no API,
+UI, queue, schedule or automatic publishing yet. Never expose this script as an unauthenticated endpoint.
+Two OpenRouter Agent SDK agents run sequentially: database retrieval and cited digest, then X/Reddit drafts.
+
+Set `OPENROUTER_API_KEY` and `OPENROUTER_CONTENT_MODEL` in the environment (or reuse
+`OPENROUTER_SUMMARY_MODEL`). Choose a model supporting the OpenRouter Responses API, function tools
+with forced and allowed-tool choices, and JSON-schema output.
+
+```bash
+npm run content:generate -- --period hourly
+npm run content:generate -- --period daily
+npm run content:generate -- --period weekly
+# Reproducible rolling window ending at an explicit UTC timestamp:
+npm run content:generate -- --period hourly --end 2026-12-05T06:00:00Z
+```
+
+The script queries the database in a read-only transaction and prints generated results without saving
+them. Every run calls the model and spends credits.
+Hourly/daily/weekly means the preceding 1/24/168 hours, with an inclusive start and exclusive end.
+Code can call `generateContentForPeriod` in `lib/content/agents.ts` with explicit start and end
+timestamps for a custom range; use ISO timestamps with a timezone. The same inclusive-start,
+exclusive-end convention applies.
+Stdout includes the summary, evidence snapshots and drafts. Treat drafts as **AI-generated; can contain mistakes**,
+review the cited originals, then edit/copy manually. No stock prices or investment advice are requested.
+
+Retrieval checks the period and the existing source permissions on every lookup, including ID reads.
+It searches at most 220 metadata rows and reads at most 20 sources (8,000 characters each; truncation is
+marked). Filings without stored originals can use existing summaries, explicitly labelled as secondary evidence.
+An empty evidence set fails rather than generating from headlines. Each agent has at most six model calls,
+12 tool calls and 240,000 retrieved characters; model calls time out after 60 seconds, and the combined
+model flow has a 180-second deadline. X drafts are ASCII-only with a conservative 280-character URL-weighted
+limit; Reddit titles/bodies are capped at 300/6,000 characters.
+
+Agent 2 reads Agent 1's validated summary to create headline-focused drafts and can optionally consult
+its cited evidence in memory, without further database access. Failures are surfaced and no partial
+results are persisted. Database failures are surfaced, not retried.
+
+Offline verification (no live database/provider):
+
+```bash
+npx tsx lib/content/test-agents.ts
+npm run lint
+```
+
 ## Pick API
 
 After applying migrations, staff can create an API key in **Staff → API keys** (`/admin/api-keys`). Copy it immediately;
