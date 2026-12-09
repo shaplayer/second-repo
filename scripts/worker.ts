@@ -28,6 +28,7 @@ import { matchNewItems } from "../lib/alerts/match";
 import { sendDigests, sendQueuedAlerts } from "../lib/alerts/send";
 import { sendTestAlerts } from "../lib/alerts/test-alerts";
 import { growthRulesEnabled, teamInbox } from "../lib/config";
+import { processContentGeneration } from "../lib/content/jobs";
 import { loadCompanies } from "../lib/db/companies";
 import { connectionConfig } from "../lib/db/connect";
 import { emailProvider } from "../lib/email";
@@ -202,6 +203,7 @@ export async function runWorker({ db, sec, sending, summaries, once, onceDaily, 
       : every("summaries", () => 2_000, async () => {
           if (summaries) await processSummaryJobs(db, sec, { limit: 3, summarizer });
         }),
+    () => every("content-generation", () => 2_000, () => processContentGeneration(db, { signal: stop.signal })),
     () => every("send", () => 2_000, async () => {
       if (!sending) return;
       for (let i = 0; i < 20; i++) {

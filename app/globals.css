@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+.rdp-root.content-date-calendar {
+  --rdp-accent-color: var(--color-brand);
+  --rdp-day-width: min(44px, calc((100vw - 80px) / 7));
+  --rdp-day_button-width: var(--rdp-day-width);
+}
+.content-date-calendar .rdp-selected .rdp-day_button {
+  background: var(--color-ink);
+  color: #fff;
+}
+
 /*
  * The approved design (plan decision 8): light only, Manrope, white with a soft mint glow at the top,
  * dark-green ink, one brand green, rounded cards with a hairline ring, pill buttons at least 44px tall.

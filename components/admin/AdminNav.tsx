@@ -8,6 +8,7 @@ const links = [
   { href: "/admin/picks", label: "Picks" },
   { href: "/admin/worker", label: "Worker & test email" },
   { href: "/admin/news-sources", label: "News sources" },
+  { href: "/admin/content", label: "Content" },
   { href: "/admin/api-keys", label: "API keys" },
 ];
 

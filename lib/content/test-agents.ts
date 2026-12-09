@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { OpenRouter } from "@openrouter/agent";
 import { HTTPClient } from "@openrouter/sdk/lib/http";
-import { contentPeriod, generateContent, generateContentForPeriod } from "./agents";
+import { contentPeriod, generateContent, generateContentForPeriod, generateSocialDrafts, generateSummaryForPeriod } from "./agents";
 import { summaryTools } from "./tools";
 import type { ContentEvidence } from "../data/content";
 import { fakeDb } from "../../scripts/testing-fake-db";
@@ -123,6 +123,21 @@ async function main() {
     assert.deepEqual(result.drafts, drafts);
   });
 
+  await test("separate stages preserve approved evidence and optional instructions", async () => {
+    const first = fixture([summaryRead(), final(summary)]);
+    const period = { start: "2026-12-05T05:00:00.000Z", end: end.toISOString() };
+    const generated = await generateSummaryForPeriod(first.db, period, { ...first.options, instructions: "Focus on sales." });
+    assert.deepEqual(generated.summary, summary);
+    assert.equal(first.requests.length, 2);
+    assert.match(JSON.stringify(first.requests[0]), /Focus on sales/);
+    const second = fixture([socialRead(), final(drafts)]);
+    assert.deepEqual(await generateSocialDrafts(generated.summary, generated.evidence, {
+      ...second.options, instructions: "Focus on sales.",
+    }), drafts);
+    assert.match(JSON.stringify(second.requests[0]), /Focus on sales/);
+    await assert.rejects(generateSocialDrafts(summary, [], second.options), /missing its cited evidence/);
+  });
+
   await test("custom ranges scope queries and generated results to the requested timestamps", async () => {
     const period = { start: "2026-11-29T05:00:00.000Z", end: end.toISOString() };
     const f = fixture([summaryRead(), final(summary), socialRead(), final(drafts)], period);
@@ -196,12 +211,14 @@ async function main() {
 
   await test("tool loops, invalid input and cancellation stop explicitly", async () => {
     const f = fixture(Array.from({ length: 6 }, () => calls(["searchArticles", { offset: 0 }])));
-    await assert.rejects(generateContent(f.db, "hourly", f.options), /six-model-call limit/);
+    await assert.rejects(generateContent(f.db, "hourly", f.options), /retrieval-round limit.*No permitted source text/);
+    assert.equal(f.requests.length, 5);
     const atLimit = fixture([
       summaryRead(), ...Array.from({ length: 4 }, () => calls(["searchArticles", { offset: 0 }])),
       final(summary), socialRead(), final(drafts),
     ]);
     assert.deepEqual((await generateContent(atLimit.db, "hourly", atLimit.options)).drafts, drafts);
+    assert.equal(atLimit.requests[5].tool_choice, "none");
     const controller = new AbortController();
     controller.abort(new Error("Cancelled"));
     await assert.rejects(generateContent(f.db, "hourly", { ...f.options, signal: controller.signal }), /Cancelled/);
@@ -214,6 +231,50 @@ async function main() {
     await assert.rejects(async () => retrieval.tools[1].function.execute(extraArgs), /no other arguments/);
     const tooMany = fixture([calls(...Array.from({ length: 13 }, () => ["searchArticles", { offset: 0 }] as [string, unknown]))]);
     await assert.rejects(generateContent(tooMany.db, "hourly", tooMany.options), /12-tool-call limit/);
+  });
+
+  await test("pagination reserves a schema-constrained final turn after five retrieval rounds", async () => {
+    const f = fixture([
+      calls(["searchArticles", { offset: 0 }]), calls(["getArticles", { ids: ["n:1"] }]),
+      ...[20, 40, 60].map((offset) => calls(["searchArticles", { offset }])),
+      final(summary),
+    ]);
+    const result = await generateSummaryForPeriod(f.db, contentPeriod("hourly", end), f.options);
+    assert.deepEqual(result.summary, summary);
+    assert.equal(f.requests.length, 6);
+    assert.equal(f.requests[4].tool_choice, "auto");
+    assert.equal(f.requests[5].tool_choice, "none");
+    assert.deepEqual(f.requests[5].text, f.requests[0].text);
+  });
+
+  await test("empty evidence at the retrieval limit fails before requesting a final answer", async () => {
+    const f = fixture([
+      calls(["searchArticles", { offset: 0 }]), calls(["getArticles", { ids: ["n:1"] }]),
+      ...[20, 40, 60].map((offset) => calls(["searchArticles", { offset }])),
+    ]);
+    const db = fakeDb(async (sql) => sql.includes("left(body") ? rows() : rows([article]));
+    await assert.rejects(generateSummaryForPeriod(db, contentPeriod("hourly", end), f.options), (error: Error) => {
+      assert.match(error.message, /retrieval-round limit.*No permitted source text/);
+      assert.match(error.message, /"completedToolRounds":5,"executedToolCalls":5,"retrievedEvidenceCount":0/);
+      assert.match(error.message, /"retrievalLimitReached":true/);
+      return true;
+    });
+    assert.equal(f.requests.length, 5);
+  });
+
+  await test("tools emitted despite final-only choice are not executed and have actionable diagnostics", async () => {
+    const f = fixture([
+      summaryRead(), ...[20, 40, 60, 80].map((offset) => calls(["searchArticles", { offset }])),
+      calls(["searchArticles", { offset: 100 }]),
+    ]);
+    await assert.rejects(generateSummaryForPeriod(f.db, contentPeriod("hourly", end), f.options), (error: Error) => {
+      assert.match(error.message, /unresolved tool calls after the retrieval-round limit/);
+      assert.match(error.message, /"completedToolRounds":5,"executedToolCalls":6,"retrievedEvidenceCount":1/);
+      assert.match(error.message, /"pendingTools":\["searchArticles"\],"retrievalLimitReached":true/);
+      return true;
+    });
+    assert.equal(f.requests.length, 6);
+    assert.equal(f.requests[5].tool_choice, "none");
   });
 
   await test("SDK tool validation and execution failures stop without returning results", async () => {
