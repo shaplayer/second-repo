@@ -16,7 +16,6 @@
     "backup": "bash scripts/backup.sh",
     "worker": "tsx scripts/worker.ts",
     "worker:benzinga": "tsx scripts/benzinga-worker.ts",
-    "content:generate": "tsx scripts/content-generate.ts",
     "admin:grant": "tsx scripts/admin-grant.ts",
     "env:bkup": "ts=$(date +%Y%m%d%H%M%S); cp .env \".env.$ts.bkup\" && printf 'Environment backup created at .env.%s.bkup\\n' \"$ts\""
   },

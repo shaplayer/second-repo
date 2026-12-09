@@ -1,6 +1,7 @@
 import type { Client, Pool, PoolClient } from "pg";
 import { z } from "zod";
 import type { ContentEvidence } from "../data/content";
+import { DRAFT_LIMITS } from "./constants";
 
 type Db = Pool | PoolClient | Client;
 
@@ -15,9 +16,9 @@ export const runInput = z.object({
 });
 
 export const draftsInput = z.object({
-  x: z.string().max(10000),
-  redditTitle: z.string().max(300),
-  redditBody: z.string().max(40000),
+  x: z.string().max(DRAFT_LIMITS.x),
+  redditTitle: z.string().max(DRAFT_LIMITS.redditTitle),
+  redditBody: z.string().max(DRAFT_LIMITS.savedRedditBody),
 });
 export const runAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), id: z.string().uuid(), revision: z.number().int().positive() }),

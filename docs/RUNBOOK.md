@@ -9,31 +9,17 @@ Run the dry run first, read the output, then run it for real. Nothing is changed
 
 The plan these steps belong to is `docs/MIGRATION_PLAN.md`.
 
-## News Studio CLI (first slice)
+## News Studio generation
 
-This is a trusted-operator, on-demand exception to the worker-only LLM convention. There is no API,
-UI, queue, schedule or automatic publishing yet. Never expose this script as an unauthenticated endpoint.
-Two OpenRouter Agent SDK agents run sequentially: database retrieval and cited digest, then X/Reddit drafts.
+Content generation runs through the authenticated admin API and worker queue. Two OpenRouter Agent SDK
+agents run sequentially: database retrieval and cited digest, then X/Reddit drafts.
 
 Set `OPENROUTER_API_KEY` and `OPENROUTER_CONTENT_MODEL` in the environment (or reuse
 `OPENROUTER_SUMMARY_MODEL`). Choose a model supporting the OpenRouter Responses API, function tools
 with forced and allowed-tool choices, and JSON-schema output.
 
-```bash
-npm run content:generate -- --period hourly
-npm run content:generate -- --period daily
-npm run content:generate -- --period weekly
-# Reproducible rolling window ending at an explicit UTC timestamp:
-npm run content:generate -- --period hourly --end 2026-12-05T06:00:00Z
-```
-
-The script queries the database in a read-only transaction and prints generated results without saving
-them. Every run calls the model and spends credits.
-Hourly/daily/weekly means the preceding 1/24/168 hours, with an inclusive start and exclusive end.
-Code can call `generateContentForPeriod` in `lib/content/agents.ts` with explicit start and end
-timestamps for a custom range; use ISO timestamps with a timezone. The same inclusive-start,
-exclusive-end convention applies.
-Stdout includes the summary, evidence snapshots and drafts. Treat drafts as **AI-generated; can contain mistakes**,
+Generation jobs include explicit inclusive-start, exclusive-end ISO timestamps. Summaries and evidence
+snapshots are saved with the admin run. Treat drafts as **AI-generated; can contain mistakes**,
 review the cited originals, then edit/copy manually. No stock prices or investment advice are requested.
 
 Retrieval checks the period and the existing source permissions on every lookup, including ID reads.

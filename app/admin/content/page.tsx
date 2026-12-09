@@ -6,6 +6,8 @@ import { DayPicker } from "react-day-picker";
 import "react-day-picker/style.css";
 import type { ContentRun, Drafts } from "@/lib/content/admin-runs";
 import { presetRange as getPresetRange, runPresets, type RunPreset } from "@/lib/content/run-presets";
+import { ContentForReview } from "@/components/admin/ContentForReview";
+import { SocialDrafts } from "@/components/admin/SocialDrafts";
 
 const runsKey = ["admin", "content-runs"];
 type Preset = ContentRun["preset"];
@@ -325,50 +327,29 @@ export default function AdminContentPage() {
       {selected.provenance === "mock" && <p className="m-0 text-sm text-muted">This older run contains mock content. Start a new run to generate real content.</p>}
       {generating && <p role="status" className="m-0 text-sm text-muted">{selected.generation_status === "queued" ? "Generation is queued." : "Generation is in progress."}</p>}
       {selected.generation_status === "failed" && <p role="alert" className="m-0 text-sm text-bad">{selected.generation_error}</p>}
-      <h3 className="m-0 text-base font-bold">1. Content for review</h3>
-      {selected.summary ? <>
-        <p className="m-0 whitespace-pre-wrap break-words text-sm text-ink-2">{selected.summary}</p>
-        {selected.provenance === "real" && <>
-          <p className="m-0 text-sm text-muted">AI-generated. Can contain mistakes.</p>
-          {selected.sources && <ul className="m-0 list-disc pl-5 text-sm text-ink-2">
-            {selected.sources.map((source) => {
-              let url: URL | null = null;
-              try {
-                const parsed = new URL(source.url);
-                if (parsed.protocol === "https:" || parsed.protocol === "http:") url = parsed;
-              } catch { /* Invalid source URLs cannot be linked. */ }
-              return <li key={source.id}>[{source.id}] {url ? <a href={url.href} target="_blank" rel="noopener noreferrer">{source.title} ({source.source})</a> : `${source.title} (${source.source})`}{source.textKind === "existing_summary" ? " — existing summary" : " — original text"}{source.shortened ? " (excerpt)" : ""}</li>;
-            })}
-          </ul>}
-        </>}
-        {selected.approved_at ? <p className="m-0 text-sm text-muted">Approved {showDate(selected.approved_at)}.</p> :
-          <div><button className="btn btn-dark" disabled={busy || stale || generating} onClick={() => action("approve")}>Approve content</button></div>}
-      </> : <div><button className="btn btn-dark" disabled={busy || stale || generating || selected.provenance === "mock"} onClick={() => generate("summary")}>{generating ? "Generating…" : selected.generation_status === "failed" ? "Retry content generation" : "Generate content"}</button></div>}
-      {selected.approved_at && <>
-        <h3 className="m-0 border-t border-line-soft pt-4 text-base font-bold">2. Social drafts</h3>
-        {!drafts ? <div><button className="btn btn-dark" disabled={busy || stale || generating || selected.provenance === "mock"} onClick={() => generate("social")}>{generating ? "Generating…" : selected.generation_status === "failed" ? "Retry draft generation" : "Generate drafts"}</button></div> : <>
-          <p className="m-0 text-sm text-ink-2">Edit and save before sharing. {selected.provenance === "mock" ? "These are mock drafts." : "AI-generated. Can contain mistakes."} Check them before posting.</p>
-          {selected.social_output && <details className="text-sm text-ink-2">
-            <summary className="cursor-pointer font-bold">Original generated drafts</summary>
-            <p className="whitespace-pre-wrap break-words"><strong>X:</strong> {selected.social_output.x}</p>
-            <p className="whitespace-pre-wrap break-words"><strong>Reddit:</strong> {selected.social_output.redditTitle}{"\n"}{selected.social_output.redditBody}</p>
-          </details>}
-          {([["X draft", "x", 10000], ["Reddit title", "redditTitle", 300], ["Reddit body", "redditBody", 40000]] as const).map(([label, key, max]) =>
-            <label key={key} className="flex min-w-0 flex-col gap-2 text-sm font-bold">{label}
-              <textarea className="field !min-h-[72px] resize-y font-normal" value={drafts[key]} maxLength={max} disabled={busy} onChange={(event) => updateDraft(key, event.target.value)} />
-            </label>)}
-          <div><button className="btn btn-dark" disabled={busy || stale || !dirty} onClick={() => action("save-drafts")}>{busy ? "Saving…" : "Save drafts"}</button></div>
-          {dirty && <p className="m-0 text-sm text-amber">Save your edits before sharing or switching runs.</p>}
-          <div className="flex flex-wrap gap-2">
-            <a className="btn btn-soft" href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(drafts.x)}`} target="_blank" rel="noopener noreferrer" aria-disabled={dirty || busy || stale} onClick={(event) => { if (dirty || busy || stale) event.preventDefault(); }}>Open X</a>
-            <button className="btn btn-soft" disabled={dirty || busy || stale} onClick={() => void copy(drafts.x)}>Copy X draft</button>
-            <a className="btn btn-soft" href="https://www.reddit.com/submit" target="_blank" rel="noopener noreferrer" aria-disabled={dirty || busy || stale} onClick={(event) => { if (dirty || busy || stale) event.preventDefault(); }}>Open Reddit</a>
-            <button className="btn btn-soft" disabled={dirty || busy || stale} onClick={() => void copy(drafts.redditTitle)}>Copy Reddit title</button>
-            <button className="btn btn-soft" disabled={dirty || busy || stale} onClick={() => void copy(drafts.redditBody)}>Copy Reddit body</button>
-          </div>
-          <p className="m-0 text-sm text-muted">Opening a social site does not publish the draft. Paste it manually if needed.</p>
-        </>}
-      </>}
+      <ContentForReview
+        selected={selected}
+        busy={busy}
+        stale={stale}
+        generating={Boolean(generating)}
+        onApprove={() => action("approve")}
+        onGenerate={() => generate("summary")}
+        showDate={showDate}
+      />
+      {selected.approved_at && (
+        <SocialDrafts
+          selected={selected}
+          drafts={drafts}
+          busy={busy}
+          stale={stale}
+          generating={Boolean(generating)}
+          dirty={dirty}
+          onGenerate={() => generate("social")}
+          onUpdateDraft={updateDraft}
+          onSave={() => action("save-drafts")}
+          onCopy={(text) => void copy(text)}
+        />
+      )}
     </section>}
     {message && <p role={message.error ? "alert" : "status"} className={`m-0 text-sm ${message.error ? "text-bad" : "text-muted"}`}>{message.text}</p>}
   </>;
