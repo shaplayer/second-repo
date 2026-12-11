@@ -8,6 +8,7 @@ import { benzingaHeadlineRejection, benzingaLanguageRejection } from "./benzinga
 import { PRESS_USER_AGENT } from "./press";
 import type { PressItem } from "./rss";
 import type { Client, Pool, PoolClient } from "pg";
+import { decodeEntities } from "../sec/text";
 
 type Db = Pool | PoolClient | Client;
 
@@ -60,7 +61,7 @@ export function parseBenzingaNews(payload: unknown): BenzingaItem[] {
   const seenIds = new Set<string>();
   for (const value of payload) {
     if (!isRecord(value)) continue;
-    const title = typeof value.title === "string" ? value.title.trim() : "";
+    const title = typeof value.title === "string" ? decodeEntities(value.title).trim() : "";
     const url = typeof value.url === "string" ? value.url.trim() : "";
     const tickers = articleTickers(value.stocks);
     const date = typeof value.created === "string" ? new Date(value.created) : null;

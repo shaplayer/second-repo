@@ -213,17 +213,6 @@ export function FeedList(props: FeedListProps) {
     const res = await fetch("/api/follow", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cik: item.cik, alerts: true, source: "feed" }) });
     if (!res.ok) setFollowing((f) => { const n = new Set(f); n.delete(item.cik!); return n; });
     else await resetPersonalizedFeedCaches(client);
-    // else {
-    //   trackEvent({ name: "follow_requested", data: { placement: "feed" } });
-    //   client.removeQueries({
-    //     type: "inactive",
-    //     predicate: (query) => {
-    //       const scope = query.queryKey[1];
-    //       return (query.queryKey[0] === "feed" || query.queryKey[0] === "feed-live")
-    //         && typeof scope === "object" && scope !== null && "mine" in scope && scope.mine === true;
-    //     },
-    //   });
-    // }
   }
 
   const offeredFilters = props.filters ?? [];
