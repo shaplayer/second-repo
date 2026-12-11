@@ -37,8 +37,6 @@ export default function DisclaimerPage() {
         </p>
         <ul>
           <li>Sponsored items are never mixed with or counted as our free picks.</li>
-          <li>We do not trade a stock we are paid to feature {legalConfig.disclaimer.tradingWindow}. {legalConfig.disclaimer.tradingPolicy}</li>
-          <li>{legalConfig.companyName}, its owners and staff may hold positions in securities mentioned. {legalConfig.disclaimer.holdingsPolicy}</li>
         </ul>
       </LegalSection>
       <LegalSection title="News, filings and AI summaries">

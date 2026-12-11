@@ -3,7 +3,7 @@ import { OpenRouter } from "@openrouter/agent";
 import { HTTPClient } from "@openrouter/sdk/lib/http";
 import { generateSocialDrafts, generateSummaryForPeriod } from "./agents";
 import { summaryTools } from "./tools";
-import { DRAFT_LIMITS } from "./draft-limits";
+import { DRAFT_LIMITS } from "./constants";
 import type { ContentEvidence } from "../data/content";
 import { fakeDb } from "../../scripts/testing-fake-db";
 import { finish, test } from "../../scripts/testing";
