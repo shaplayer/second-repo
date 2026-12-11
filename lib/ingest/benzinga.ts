@@ -1,12 +1,12 @@
 /**
  * Benzinga News API adapter. The token is sent only in the API request and never included in logs.
  */
-import { franc, francAll } from "franc";
 import { normalizeTicker } from "../sec/companies";
 import { htmlToText } from "../sec/text";
 import { inTransaction } from "../alerts/subscriptions";
+import { benzingaHeadlineRejection, benzingaLanguageRejection } from "./benzinga-filters";
 import { PRESS_USER_AGENT } from "./press";
-import { isLawFirmNotice, type PressItem } from "./rss";
+import type { PressItem } from "./rss";
 import type { Client, Pool, PoolClient } from "pg";
 
 type Db = Pool | PoolClient | Client;
@@ -50,17 +50,6 @@ function articleTickers(stocks: unknown): string[] {
 }
 
 export type BenzingaItem = PressItem & { tickers: string[]; sourceItemId: string | null; articleId: string | null };
-const MARKET_MOVE = /\b(?:stocks?|shares?|trading|sectors?)\b.{0,80}\b(?:rises?|rose|rising|falls?|fell|falling|jumps?|jumped|jumping|surges?|surged|surging|plunges?|plunged|plunging|sliding|slides?|slid|drops?|dropped|dropping|lower|higher|gains?|gained|gaining|losses?|soars?|soared|soaring|sinks?|sank|sinking|outperforms?|underperforms?)\b|\b(?:rises?|rose|rising|falls?|fell|falling|jumps?|jumped|surges?|surged|plunges?|plunged|slides?|slid|drops?|dropped|sinks?|sank|outperforms?|underperforms?)\b.{0,80}\b(?:stocks?|shares?|trading|sectors?)\b/i;
-
-function articleLanguage(title: string, body: string): "english" | "other" | "unknown" {
-  const titleLanguages = francAll(htmlToText(title), { minLength: 20 });
-  const bodyLanguage = franc(body, { minLength: 80 });
-  if (titleLanguages[0][0] === "und" || bodyLanguage === "und") return "unknown";
-  // Headlines are short enough that English can score close to the winning language without ranking first.
-  const englishTitle = (titleLanguages.find(([language]) => language === "eng")?.[1] ?? 0) >= 0.85;
-  if (!englishTitle || bodyLanguage !== "eng") return "other";
-  return "english";
-}
 
 /** Converts Benzinga's article array into the normalized shape shared by news sources. */
 export function parseBenzingaNews(payload: unknown): BenzingaItem[] {
@@ -75,9 +64,13 @@ export function parseBenzingaNews(payload: unknown): BenzingaItem[] {
     const url = typeof value.url === "string" ? value.url.trim() : "";
     const tickers = articleTickers(value.stocks);
     const date = typeof value.created === "string" ? new Date(value.created) : null;
-    if (!title || isLawFirmNotice(title) || /\b(?:buy|sell)\b/i.test(title) ||
-        MARKET_MOVE.test(title) ||
-        /\$\s*\d/.test(title) || !/^https:\/\/[^\s]+$/i.test(url) || !tickers.length || !date || !Number.isFinite(date.getTime())) continue;
+    if (!title) continue;
+    const headlineRejection = benzingaHeadlineRejection(title);
+    if (headlineRejection) {
+      console.warn(`[benzinga] article skipped: ${title} # ${headlineRejection}`);
+      continue;
+    }
+    if (!/^https:\/\/[^\s]+$/i.test(url) || !tickers.length || !date || !Number.isFinite(date.getTime())) continue;
 
     let parsedUrl: URL;
     try { parsedUrl = new URL(url); } catch { continue; }
@@ -92,9 +85,9 @@ export function parseBenzingaNews(payload: unknown): BenzingaItem[] {
       ? value.body
       : typeof value.teaser === "string" ? value.teaser : "";
     const description = htmlToText(content);
-    const language = articleLanguage(title, description);
-    if (language !== "english") {
-      console.warn(`[benzinga] article skipped: ${title} ${description} Reason - language ${language}`);
+    const languageRejection = benzingaLanguageRejection(title, description);
+    if (languageRejection) {
+      console.warn(`[benzinga] article skipped: ${title} # ${languageRejection}`);
       continue;
     }
     seen.add(key);

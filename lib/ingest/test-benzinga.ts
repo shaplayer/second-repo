@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { finish,test } from "../../scripts/testing";
 import { fetchBenzingaNews,parseBenzingaNews,resetBenzingaBackoff } from "./benzinga";
+import { benzingaHeadlineRejection, benzingaLanguageRejection } from "./benzinga-filters";
 
 type Call = { url: string; headers: Record<string, string>; at: number };
 type Reply = Response | { status?: number; body?: string | Uint8Array; headers?: Record<string, string> } | Error;
@@ -25,6 +26,61 @@ function fakeFetch(reply: (url: string, n: number) => Reply | Promise<Reply>, cl
 
 
 async function main() {
+  await test("Benzinga headline filters identify the first rejection reason", () => {
+    const cases = [
+      ["Law firm announces class action against company", "law-firm-notice"],
+      ["Analysts say buy shares of the company", "buy-sell"],
+      ["Technology stocks are rising after the latest market news", "market-move"],
+      ["Rising technology stocks lead the market", "market-move"],
+      ["Company announces a new partnership", null],
+      ["Company announces a $5 million partnership", null],
+      ["Company launches a buyback program", null],
+    ] as const;
+    for (const [title, expected] of cases) {
+      assert.equal(benzingaHeadlineRejection(title), expected, title);
+    }
+  });
+
+  await test("Benzinga language filters distinguish foreign and insufficient text", () => {
+    const title = "Company announces a new partnership";
+    const english = "The company announced a partnership to expand its business and provide more services to customers across the United States.";
+    const spanish = "La empresa anunció una nueva asociación para ampliar sus servicios y ofrecer más oportunidades a sus clientes en todo el país.";
+    for (const [headline, body, expected] of [
+      [title, english, null],
+      [title, spanish, "language-other"],
+      ["News", english, "language-unknown"],
+      [title, "Short article", "language-unknown"],
+    ] as const) {
+      assert.equal(benzingaLanguageRejection(headline, body), expected);
+    }
+  });
+
+  await test("Benzinga only deduplicates accepted articles and does not log rejected bodies", () => {
+    const articles = JSON.parse(readFileSync("scripts/fixtures/benzinga-news-sample.json", "utf8")) as Record<string, unknown>[];
+    const english = {
+      ...articles[1],
+      title: "Company announces a new partnership",
+      body: "The company announced a partnership to expand its business and provide more services to customers across the United States.",
+    };
+    const rejectedBody = "Short article";
+    const warnings: string[] = [];
+    const warn = console.warn;
+    console.warn = (message: string) => { warnings.push(message); };
+    try {
+      const items = parseBenzingaNews([
+        { ...english, body: rejectedBody },
+        english,
+        { ...english, url: "https://www.benzinga.com/news/another-url" },
+        { ...english, id: 987654321 },
+      ]);
+      assert.equal(items.length, 1, "rejected articles do not claim IDs or URLs; accepted duplicates are excluded");
+      assert.ok(warnings.some((message) => message.includes("language-unknown")));
+      assert.ok(warnings.every((message) => !message.includes(rejectedBody)));
+    } finally {
+      console.warn = warn;
+    }
+  });
+
   await test("Benzinga API articles: US ticker, publication time, and body are normalized", () => {
     const articles = JSON.parse(readFileSync("scripts/fixtures/benzinga-news-sample.json", "utf8")) as unknown;
     const items = parseBenzingaNews(articles);
