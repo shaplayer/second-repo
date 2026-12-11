@@ -14,6 +14,7 @@ import { TimeAgo } from "@/components/ui/TimeAgo";
 import { clockET } from "@/lib/time";
 import { SignupForm } from "@/components/signup/SignupForm";
 import { trackEvent } from "@/lib/analytics/client";
+import { decodeEntities } from "@/lib/sec/text";
 
 type Counts = Partial<Record<Category | "all", number>>;
 
@@ -238,6 +239,9 @@ export function FeedList(props: FeedListProps) {
       ? { status: "ready", summary: it.summary, headline: it.headline }
       : isOpen ? summaryView : undefined;
     const followed = it.cik !== null && following.has(it.cik);
+    const displayHeadline = decodeEntities(
+      view?.status === "ready" ? view.headline : it.headline
+    );
     return (
       <article key={it.id} className={`border-t border-line-soft px-4 py-4 md:px-6 ${isOpen ? "bg-[#fbfdfc]" : ""}`}>
         <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2">
@@ -261,7 +265,7 @@ export function FeedList(props: FeedListProps) {
               setOpen(isOpen ? null : it.id);
             }}
               className="flex w-full items-start justify-between gap-3 border-0 bg-transparent p-0 text-left text-ink">
-              <span className="text-[17px] font-extrabold leading-[1.4]">{view?.status === "ready" ? view.headline : it.headline}</span>
+              <span className="text-[17px] font-extrabold leading-[1.4]">{displayHeadline}</span>
               <span aria-hidden="true" className={`flex-none text-xl leading-none text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}>⌄</span>
             </button>
             {!isOpen && it.summary && it.summary.oneSentence !== it.headline && (
