@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import DisclaimerPage from "../app/disclaimer/page";
 import PrivacyPage from "../app/privacy/page";
-import SmsTermsPage from "../app/sms-terms/page";
 import TermsPage from "../app/terms/page";
 import { LegalPage } from "../components/legal/LegalPage";
 import { finish, test } from "../scripts/testing";
@@ -21,7 +20,7 @@ async function main() {
       legalConfig.companyName = "Example Legal Company";
       legalConfig.supportEmail = "support@example.test";
       legalConfig.legalEmail = "legal@example.test";
-      for (const page of [TermsPage(), DisclaimerPage(), PrivacyPage(), SmsTermsPage()]) {
+      for (const page of [TermsPage(), DisclaimerPage(), PrivacyPage()]) {
         const html = renderPage(page);
         assert.ok(html.includes("Example Legal Company"));
         assert.ok(html.includes("legal@example.test"));
@@ -30,7 +29,6 @@ async function main() {
       assert.equal(renderPage(TermsPage()).split("Example Legal Company").length - 1, 3);
       assert.equal(renderPage(DisclaimerPage()).split("Example Legal Company").length - 1, 4);
       assert.ok(renderPage(TermsPage()).includes("support@example.test"));
-      assert.ok(renderPage(SmsTermsPage()).includes("support@example.test"));
     } finally {
       Object.assign(legalConfig, saved);
     }

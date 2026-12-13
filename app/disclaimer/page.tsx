@@ -6,7 +6,7 @@ import { legalConfig } from "@/lib/legal-config";
 
 export const metadata: Metadata = {
   title: "Disclaimer",
-  description: "BigStocks publishes news, plain-English summaries, a health check and free stock picks. It is information, not advice.",
+  description: "BigStocks.com publishes news, plain-English summaries, a health check and free stock picks. It is information, not advice.",
 };
 
 export default function DisclaimerPage() {
@@ -14,21 +14,21 @@ export default function DisclaimerPage() {
     <LegalPage
       title="Disclaimer"
       updated={`Last updated ${legalConfig.dates.disclaimer.updated} · Effective ${legalConfig.dates.disclaimer.effective}`}
-      intro="BigStocks publishes news, plain-English summaries, a health check and free stock picks. It is information, not advice. Please read this before you act on anything you see here."
+      intro="BigStocks.com publishes news, plain-English summaries, a health check and free stock picks. It is information, not advice. Please read this before you act on anything you see here."
+      draft={false}
     >
       <LegalSection title="Not investment advice">
-        <LegalCallout>Nothing on BigStocks, in our emails or in our texts is a recommendation to buy, sell or hold any security.</LegalCallout>
         <p>
-          {legalConfig.companyName} is not a registered investment adviser or broker-dealer. We do not know your finances, goals or risk tolerance.
-          Talk to a licensed professional before you invest.
+          BigStocks.com, operated by {legalConfig.companyName}, is not a registered investment adviser, broker-dealer, or financial analyst. We do not know your financial situation, investment objectives, or risk tolerance. All news, research, analyses, prices, emails, SMS messages, and other content on this Website are provided solely as general market information for educational and informational purposes and do not constitute investment, financial, legal, or tax advice.
+        </p>
+        <p>
+          Content published by BigStocks.com operated by {legalConfig.companyName} should not be relied upon as a substitute for independent research or consultation with a licensed financial professional before making investment decisions. Market data, commentary, and other content are subject to change at any time without notice. Do not rely on news or alerts as the sole basis for trading decisions. Past performance, news events, and historical financial data are not indicative of future results.
         </p>
       </LegalSection>
       <LegalSection title="Free picks">
         <p>
-          Our free picks are ideas to research, chosen by our team using public information. They are not personal recommendations. Stocks,
-          especially small and young companies, can lose most or all of their value.
+          Our "Free picks" are ideas for further research, curated by our team using public information and specialized tools. They are not personalized recommendations or solicitations to buy, sell, or hold any security or investment product. {legalConfig.companyName} and its affiliates may or may not hold positions in the securities mentioned.
         </p>
-        <p>Past picks do not guarantee future results.</p>
       </LegalSection>
       <LegalSection title="Sponsored content and compensation">
         <p>
@@ -41,12 +41,10 @@ export default function DisclaimerPage() {
       </LegalSection>
       <LegalSection title="News, filings and AI summaries">
         <p>
-          We show press releases and SEC filings from SEC EDGAR, newswires, Benzinga, Stock Titan and other sources. We do not write them and
-          are not responsible for what companies say in them.
+          We collect press releases and SEC filings from <a href="https://www.sec.gov/edgar/search/">SEC EDGAR</a>, <a href="https://www.prnewswire.com/">PR Newswire</a>, <a href="https://www.globenewswire.com/">GlobeNewsWire</a>, <a href="https://www.accessnewswire.com/">AccessNewswire</a>, <a href="https://www.benzinga.com/">Benzinga</a> and other sources. We do not write them and are not responsible for what companies say in them.
         </p>
         <p>
-          Plain-English summaries are written by AI and can contain mistakes or leave out important details. Each one links to the original.
-          Always read the original before acting.
+          We use a combination of Artificial Intelligence, public internet data, human review and editorial oversight to create summaries of the collected information. These summaries can contain mistakes or leave out important details. Always read the original sources before acting.
         </p>
       </LegalSection>
       <LegalSection title="Health check">
@@ -69,8 +67,7 @@ export default function DisclaimerPage() {
       </LegalSection>
       <LegalSection title="Your responsibility">
         <p>
-          You are solely responsible for your investment decisions. To the fullest extent the law allows, {legalConfig.companyName} is not liable for
-          any loss from using or relying on BigStocks. See our <Link href="/terms">Terms of use</Link> for the full terms.
+          You are solely responsible for your investment decisions. To the fullest extent the law allows, {legalConfig.companyName} is not liable for any loss from using or relying on the information you see on BigStocks.com or emailed to you by bigstocks.com. See our <Link href="/terms">Terms of use</Link> for the full terms.
         </p>
       </LegalSection>
     </LegalPage>

@@ -9,7 +9,6 @@ const PAGES = [
   { href: "/disclaimer", label: "Disclaimer" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
-  { href: "/sms-terms", label: "SMS terms" },
 ];
 
 type SectionProps = { title: string; children: ReactNode };
@@ -59,16 +58,10 @@ export function LegalPage({ title, updated, intro, draft = true, notice, childre
           </div>
         )}
         <div className="flex flex-col gap-2.5">
-          <span className="eyebrow text-[13px]">Legal</span>
-          <h1 className="m-0 text-[34px] font-extrabold leading-[1.08] tracking-[-0.035em] md:text-[44px]">{title}</h1>
+          <h2 className="m-0 text-[34px] font-extrabold leading-[1.08] tracking-[-0.035em] md:text-[44px]">{`Legal ${title}`}</h2>
           <span className="text-sm text-muted">{updated}</span>
           <p className="m-0 text-[17px] leading-[1.6] text-ink-2 md:text-lg">{intro}</p>
         </div>
-        <nav aria-label="On this page" className="flex flex-wrap gap-2">
-          {sections.map((s, i) => (
-            <a key={s.props.title} href={`#section-${i + 1}`} className="chip">{s.props.title}</a>
-          ))}
-        </nav>
         {sections.map((s, i) => (
           <LegalSection key={s.props.title} n={i + 1} title={s.props.title}>{s.props.children}</LegalSection>
         ))}
@@ -76,7 +69,7 @@ export function LegalPage({ title, updated, intro, draft = true, notice, childre
           <span className="flex min-w-0 flex-[1_1_300px] flex-col gap-0.5">
             <strong className="text-[17px]">Questions?</strong>
             <span className="text-sm text-dark-muted">
-              Email {legalConfig.legalEmail} or write to {legalConfig.companyName}, {legalConfig.postalAddress}.
+              <a className="text-dark-accent decoration-dark-accent hover:text-white hover:decoration-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2" href={`mailto:${legalConfig.legalEmail}`}>Email us at {legalConfig.legalEmail}.</a>
             </span>
           </span>
           <span className="flex flex-wrap gap-2">

@@ -1,4 +1,4 @@
-import { postalAddress } from "./config";
+import { postalAddress, legalCompanyName } from "./config";
 
 type LegalDates = { updated: string; effective: string };
 
@@ -13,7 +13,6 @@ type LegalConfig = {
     disclaimer: LegalDates;
     privacy: LegalDates;
     terms: LegalDates;
-    smsTerms: LegalDates;
   };
   privacy: {
     emailProvider: string;
@@ -41,19 +40,20 @@ type LegalConfig = {
 
 /** Draft values for the owner to complete and have a lawyer review before launch. */
 export const legalConfig: LegalConfig = {
-  companyName: "BigStocks.com",
-  legalEmail: "info@bigstocks.com",
-  supportEmail: "info@bigstocks.com",
-  privacyEmail: "info@bigstocks.com",
-  securityEmail: "info@bigstocks.com",
+  get companyName() {
+    return legalCompanyName() ?? "[LEGAL COMPANY NAME]";
+  },
+  legalEmail: "support@bigstocks.com",
+  supportEmail: "support@bigstocks.com",
+  privacyEmail: "support@bigstocks.com",
+  securityEmail: "support@bigstocks.com",
   get postalAddress() {
     return postalAddress() ?? "[POSTAL ADDRESS]";
   },
   dates: {
-    disclaimer: { updated: "December 2, 2026", effective: "January 1, 2027" },
-    privacy: { updated: "December 2, 2026", effective: "January 1, 2027" },
-    terms: { updated: "December 2, 2026", effective: "January 1, 2027" },
-    smsTerms: { updated: "December 2, 2026", effective: "January 1, 2027" },
+    disclaimer: { updated: "December 14, 2026", effective: "January 1, 2027" },
+    privacy: { updated: "December 14, 2026", effective: "January 1, 2027" },
+    terms: { updated: "December 14, 2026", effective: "January 1, 2027" },
   },
   privacy: {
     emailProvider: "[EMAIL PROVIDER]",
