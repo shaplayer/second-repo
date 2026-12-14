@@ -16,7 +16,10 @@ export const runInput = z.object({
 });
 
 export const draftsInput = z.object({
-  x: z.string().max(DRAFT_LIMITS.x),
+  x: z.string().max(DRAFT_LIMITS.x).refine((value) => !/[^\x20-\x7e\n]/.test(value) &&
+       value.replace(/https?:\/\/\S+/g, (url) => "x".repeat(Math.max(23, url.length))).length <= DRAFT_LIMITS.x,
+     { message: "X draft must be ASCII and fit the weighted character limit." },
+   ),
   redditTitle: z.string().max(DRAFT_LIMITS.redditTitle),
   redditBody: z.string().max(DRAFT_LIMITS.savedRedditBody),
 });
