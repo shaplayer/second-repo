@@ -87,6 +87,22 @@ It tests every source from your server, then the database, and prints the fix fo
 
 Scripts read `.env` if it exists, and otherwise use variables already set in the environment (PM2, systemd, shell).
 
+## Staff content generation
+
+After running the database migrations, staff can use `/admin/content` to save a time range,
+generate and approve a sourced summary, and edit saved drafts for X and Reddit. Any staff member
+can resume a saved run. The worker must be running with `OPENROUTER_API_KEY` and
+`OPENROUTER_CONTENT_MODEL` (or `OPENROUTER_SUMMARY_MODEL`) configured. It retrieves permitted
+stored sources and runs each agent separately; failures can be retried from the page. Older mock
+runs remain labelled and cannot be used for real generation. Nothing is published automatically.
+Time-range presets cover the last 15 minutes, 60 minutes, 24 hours, or week; custom ranges are also available.
+Save draft edits before leaving the page or opening a social site.
+
+Each agent has at most five retrieval rounds followed by a tools-disabled, schema-constrained final turn.
+Summary generation requires retrieved source evidence; reaching the limit without it fails explicitly.
+Digests select representative sources rather than exhaustively covering the range and should note coverage gaps.
+Worker failure logs include round and tool counts, retrieved evidence count, pending tools, and limit status.
+
 ## Sending alerts (Resend + text)
 
 1. In `.env`: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY=re_...`, `EMAIL_FROM="BigStocks <alerts@yourdomain.com>"`

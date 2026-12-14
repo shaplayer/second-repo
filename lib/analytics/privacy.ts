@@ -3,7 +3,7 @@ import { CATEGORIES } from "@/lib/plain";
 const pages: Record<string, string> = {
   "/": "Home", "/news": "News", "/picks": "Picks", "/advertise": "For public companies",
   "/health-check": "Health check", "/search": "Search", "/privacy": "Privacy",
-  "/terms": "Terms", "/disclaimer": "Disclaimer", "/sms-terms": "SMS terms",
+  "/terms": "Terms", "/disclaimer": "Disclaimer",
 };
 
 export function publicPage(path: string): { path: string; title: string } | null {

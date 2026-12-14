@@ -11,6 +11,11 @@ Repos audited:
 
 The goal: one system, one database, one ingestion worker, and only free, license-free data: SEC EDGAR (public domain), TradingView embed widgets for prices (shown, never stored), and our own Claude-written summaries.
 
+**News Studio first slice (Dec 5, 2026):** a trusted-operator CLI is an on-demand exception to
+worker-only model calls. Two OpenRouter agents read permitted database evidence and print a cited
+digest followed by manual X/Reddit drafts; generated results are not persisted. No API, UI, scheduled
+jobs or publishing are added. See [the runbook](./RUNBOOK.md#news-studio-cli-first-slice).
+
 ---
 
 ## 1. Audit findings

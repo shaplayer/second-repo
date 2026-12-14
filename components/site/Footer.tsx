@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { analyticsConfig } from "@/lib/analytics/config";
 import { AnalyticsPreference } from "@/components/analytics/AnalyticsPreference";
+import { legalConfig } from "@/lib/legal-config";
 
 const LINKS = [
   { href: "/news", label: "Live news" },
@@ -9,7 +10,6 @@ const LINKS = [
   { href: "/advertise", label: "For public companies" },
   { href: "/disclaimer", label: "Disclaimer" },
   { href: "/terms", label: "Terms" },
-  { href: "/sms-terms", label: "SMS terms" },
   { href: "/privacy", label: "Privacy" },
 ];
 
@@ -25,9 +25,7 @@ export function Footer() {
         </nav>
         {analyticsConfig() && <AnalyticsPreference />}
         <p className="fine m-0">
-          Filings and financials from SEC EDGAR; press releases from newswires and other sources. AI summaries can contain mistakes; each links to
-          the original. Price data and charts by TradingView. Sponsored picks say who paid. Past picks do not guarantee future results. Not
-          investment advice.
+          Information provided on this site is for research and educational purposes only and does not constitute any investment advice. BigStocks.com, {legalConfig.companyName} or any of its associates are not liable for any loss incurred by you from using or relying on the information you see on BigStocks.com or emailed to you by bigstocks.com.
         </p>
       </div>
     </footer>

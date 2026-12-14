@@ -15,6 +15,17 @@ export function postalAddress(env: NodeJS.ProcessEnv = process.env): string | nu
 }
 
 /**
+ * The Legal company name as set in the environment.
+ * @returns The legal company name as a string, or null if not set.
+ */
+
+export function legalCompanyName(env: NodeJS.ProcessEnv = process.env): string | null {
+  const value = env.COMPANY_LEGAL_NAME?.trim();
+  if (!value) return null;
+  return value;
+}
+
+/**
  * Text alerts are a later add-on (plan decision 15). While this is off the site shows no mobile
  * field, collects no phone number and sends no text. Leave it off until Twilio and the carrier
  * registration are ready.
