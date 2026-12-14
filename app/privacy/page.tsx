@@ -10,15 +10,20 @@ export const metadata: Metadata = {
 };
 
 export default function PrivacyPage() {
+  const intro = `We are BigStocks.com ("BigStocks.com," "we" or "us"). We respect your privacy and work hard to protect the confidentiality of information that you give us. We will only share your personal data with third parties in the event that it’s needed for the provision of services and data you have requested (explained in detail in this privacy policy).`
   return (
     <LegalPage
       title="Privacy policy"
       updated={`Last updated ${legalConfig.dates.privacy.updated} · Effective ${legalConfig.dates.privacy.effective}`}
-      intro="This policy explains what we collect when you use BigStocks or sign up for alerts, why, who we share it with, and the choices you have."
+      intro={intro}
+      draft={false}
     >
       <LegalSection title="What we collect">
+        <LegalCallout>
+          There is no need to create an account when searching and viewing information from certain markets, such as symbols, quotes, financial data, free summaries, news and price charts.
+        </LegalCallout>
         <ul>
-          <li><strong>What you give us:</strong> email address, mobile number, the stocks you follow and your alert settings.</li>
+          <li><strong>Data we receive from you:</strong> email address, the stocks you follow and your alert settings.</li>
           <li><strong>Consent records:</strong> the exact sign-up and text-message consent wording you agreed to, with the date, time, IP address and page.</li>
           <li><strong>Automatically:</strong> device and browser type, IP address, pages viewed, and whether you open our emails or click their links.</li>
           <li><strong>From companies (For public companies form):</strong> name, email, phone number, company and message.</li>
@@ -35,13 +40,10 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
       <LegalSection title="Who we share it with">
-        <LegalCallout>We do not sell your personal information, and we do not share your phone number with sponsors.</LegalCallout>
-        <p>We share it only with service providers who help us run BigStocks, under contracts that limit their use of it:</p>
+        <p>We share your personal data only with service providers who help us run BigStocks, under contracts that limit their use of it:</p>
         <ul>
-          <li>Email delivery: {legalConfig.privacy.emailProvider}</li>
-          <li>Text messages: {legalConfig.privacy.smsProvider}</li>
-          <li>Hosting and database: {legalConfig.privacy.hostingProvider}, {legalConfig.privacy.databaseProvider}</li>
-          <li>Analytics: {legalConfig.privacy.analyticsProvider}</li>
+          <li>Email delivery: <a href="https://resend.com/legal/privacy-policy">{legalConfig.privacy.emailProvider}</a></li>
+          <li>Hosting and database: <a href={legalConfig.privacy.hostingProviderPolicyURL}>{legalConfig.privacy.hostingProvider}</a>, <a href={legalConfig.privacy.databaseProviderPolicyURL}>{legalConfig.privacy.databaseProvider}</a></li>
           <li>Price charts: TradingView (its widgets may set their own cookies)</li>
         </ul>
         <p>

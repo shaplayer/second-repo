@@ -16,10 +16,11 @@ type LegalConfig = {
   };
   privacy: {
     emailProvider: string;
-    smsProvider: string;
+    emailProviderPolicyURL: string;
     hostingProvider: string;
+    hostingProviderPolicyURL: string;
     databaseProvider: string;
-    analyticsProvider: string;
+    databaseProviderPolicyURL: string;
     analyticsCookies: string;
     deletionPeriod: string;
     consentRetentionPeriod: string;
@@ -56,14 +57,15 @@ export const legalConfig: LegalConfig = {
     terms: { updated: "December 14, 2026", effective: "January 1, 2027" },
   },
   privacy: {
-    emailProvider: "[EMAIL PROVIDER]",
-    smsProvider: "[SMS PROVIDER]",
-    hostingProvider: "[HOSTING PROVIDER]",
-    databaseProvider: "[DATABASE PROVIDER]",
-    analyticsProvider: "[ANALYTICS PROVIDER, if any]",
+    emailProvider: "resend",
+    emailProviderPolicyURL: "https://resend.com/legal/privacy-policy",
+    hostingProvider: "DigitalOcean",
+    hostingProviderPolicyURL: "https://www.digitalocean.com/legal/privacy-policy",
+    databaseProvider: "Supabase",
+    databaseProviderPolicyURL: "https://supabase.com/privacy",
     analyticsCookies: "[analytics cookies]",
-    deletionPeriod: "[X days]",
-    consentRetentionPeriod: "[X years]",
+    deletionPeriod: "365 days",
+    consentRetentionPeriod: "500 days",
   },
   terms: {
     liabilityLimit: "[$100]",
