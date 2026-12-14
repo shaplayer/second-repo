@@ -33,7 +33,7 @@ not invent a new look.
 - Never "Buy" or "Sell". The health check says Strong, Mixed or Weak and always carries "not
   investment advice".
 - No prices or price moves in any list. No track-record claims ("winning picks", returns).
-- An AI summary is always labelled "AI-generated. Can contain mistakes." with a link to the original.
+- An AI summary is always labelled "AI-generated. Can contain mistakes." with a link to the original. Preview items can skip links to original items.
 - A sponsored pick always shows who paid, how much and in what form.
 - Text alerts are off (`smsEnabled()`): show no mobile field and promise no texts.
 

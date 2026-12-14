@@ -397,7 +397,7 @@ The migration files are in `supabase/migrations/` (`20261112…`). They follow t
 3. Locking: `INSERT ... ON CONFLICT DO NOTHING` on a "claim" row before calling Claude, so two workers never summarize the same filing.
 4. Backfill (subscribed companies only) and re-generation after a prompt change: Message Batches API (half price, results within 24 h). The refusal-fallback parameter isn't accepted on Batches, so a refused item is re-run once on the live path.
 5. Form 4 stays rule-based (no AI, exact numbers from the XML).
-6. UI: every summary shows **"AI-generated summary. Can contain mistakes."** and **"Read the original filing on SEC.gov →"** (`source_url`). The "Explain" button reads from the database or queues a job; it never calls Claude in the page request.
+6. UI: AI summaries show **"AI-generated summary. Can contain mistakes."** Full item pages link to the original (`source_url`); feed previews can omit that link. The "Explain" button reads from the database or queues a job; it never calls Claude in the page request.
 
 ### Phase 4: alerts (requirement 5)
 1. **Matcher (runs the moment a filing is stored, before any summary; §2.1):** for each new filing, news item or pick, insert one `alert_events` row per matching active subscription. The unique `(subscription_id, dedupe_key)` makes double sends impossible, even if the worker restarts mid-run.
@@ -442,7 +442,7 @@ The migration files are in `supabase/migrations/` (`20261112…`). They follow t
 | 10 | News sources (Nov 12) | **Keep the newswires and add Benzinga, Stock Titan and other sources**; not SEC 8-K exhibits only. Every source has a row in `news_sources` saying whether we may store its text and whether we may summarize it. A source is switched on only once its terms or licence allow our use; until then it stays off. SEC material is public domain and always on. |
 | 11 | Plain English (Nov 12) | Plain-English names everywhere: Quarterly report, Annual report, Company news, Insider trade, IPO filing, Shareholder vote. A form code appears only in brackets after the plain name. |
 | 12 | Prices (Nov 12) | **No price moves in any feed.** Prices and charts are TradingView widgets only; our server never fetches, stores or shows a price. |
-| 13 | Summaries in place (Nov 12) | On every feed, clicking a headline opens the AI summary in place, with the AI label and the link to the original. |
+| 13 | Summaries in place (Nov 12) | On every feed, clicking a headline opens the AI summary in place, with the AI label. |
 | 14 | Sign-in (Nov 12) | **Email magic link only.** No passwords and no Google sign-in. |
 | 15 | Alerts channel (Nov 12) | **Email only for now, to go live sooner.** Text alerts (Twilio) are a later add-on. The mobile field in the approved design (decision 8 shows email and mobile with equal weight) is built but hidden while `SMS_ENABLED` is off, so no phone number is collected before texts can be sent lawfully (carrier registration, consent wording). Phone numbers and consent records already collected on the old site are kept exactly as recorded and are not texted. |
 | 16 | Advertise page (Nov 12) | No prices shown: "Contact us for pricing". The inquiry form asks for email and phone. |

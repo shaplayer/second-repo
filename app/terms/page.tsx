@@ -1,6 +1,5 @@
 // DRAFT TEMPLATE awaiting the owner's lawyer. Do not reword: the owner fills in the [BRACKETS] and the lawyer approves the text.
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/legal/LegalPage";
 import { legalConfig } from "@/lib/legal-config";
 
