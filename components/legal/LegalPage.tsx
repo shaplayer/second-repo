@@ -58,7 +58,7 @@ export function LegalPage({ title, updated, intro, draft = true, notice, childre
           </div>
         )}
         <div className="flex flex-col gap-2.5">
-          <h2 className="m-0 text-[34px] font-extrabold leading-[1.08] tracking-[-0.035em] md:text-[44px]">{`Legal ${title}`}</h2>
+          <h2 className="m-0 text-[34px] font-extrabold leading-[1.08] tracking-[-0.035em] md:text-[44px]">{`${title}`}</h2>
           <span className="text-sm text-muted">{updated}</span>
           <p className="m-0 text-[17px] leading-[1.6] text-ink-2 md:text-lg">{intro}</p>
         </div>

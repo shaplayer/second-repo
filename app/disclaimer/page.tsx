@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function DisclaimerPage() {
   return (
     <LegalPage
-      title="Disclaimer"
+      title="Legal Disclaimer"
       updated={`Last updated ${legalConfig.dates.disclaimer.updated} · Effective ${legalConfig.dates.disclaimer.effective}`}
       intro="BigStocks.com publishes news, plain-English summaries, a health check and free stock picks. It is information, not advice. Please read this before you act on anything you see here."
       draft={false}
@@ -55,8 +55,7 @@ export default function DisclaimerPage() {
       </LegalSection>
       <LegalSection title="Prices and data">
         <p>
-          Prices and charts are provided by TradingView and may be delayed. Data can be incomplete, late or inaccurate. We make no promise that
-          anything on the site is complete, current or error-free.
+          Prices and charts provided by BigStocks.com may be delayed or unavailable. Data can be incomplete, late or inaccurate. We make no promise that anything on the site is complete, current or error-free.
         </p>
       </LegalSection>
       <LegalSection title="Forward-looking statements">
