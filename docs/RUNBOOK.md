@@ -41,6 +41,27 @@ npx tsx lib/content/test-agents.ts
 npm run lint
 ```
 
+### Article X sharing
+
+The public feed requests an on-demand X draft from the web server, which calls the OpenRouter agent
+directly. Set the same OpenRouter variables in the web process and apply the `article_x_drafts`
+migration before deployment. This is an exception to the worker-only external-service rule. Drafts
+are cached per article and invalidated when their headline or summary changes. Source permissions
+are checked before serving a cached draft or calling the model. Per-visitor and daily limits cap
+new generations; concurrent requests for the same article do not start duplicate model calls.
+
+Generated text is limited to ASCII and cannot contain URL-like text, allowing its X weighted length
+to be checked with the separate 23-character article link. Local addresses are conservatively counted
+at their full length when longer. The user reviews the AI-labelled post in
+X; no post is published automatically. If generation is unavailable or the post cannot fit, the
+original-title share link remains available.
+
+The feed summary has one share icon beside the stock and full-page links. It opens a popup containing
+the generation request, waiting message, draft preview, retryable errors, X/LinkedIn links, and copy
+actions. All sharing actions use labelled icon buttons in one row outside the post preview.
+Closing the popup cancels the browser request; a completed draft stays available when reopened
+until the summary panel closes or its content changes. Closing does not undo server-side generation.
+
 ## Pick API
 
 After applying migrations, staff can create an API key in **Staff → API keys** (`/admin/api-keys`). Copy it immediately;

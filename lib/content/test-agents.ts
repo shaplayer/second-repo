@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { OpenRouter } from "@openrouter/agent";
 import { HTTPClient } from "@openrouter/sdk/lib/http";
-import { generateSocialDrafts, generateSummaryForPeriod } from "./agents";
+import { generateArticleXPost, generateSocialDrafts, generateSummaryForPeriod } from "./agents";
 import { summaryTools } from "./tools";
 import { DRAFT_LIMITS } from "./constants";
 import type { ContentEvidence } from "../data/content";
@@ -84,6 +84,22 @@ const summaryRead = () => calls(["searchArticles", { offset: 0 }], ["getArticles
 const socialRead = () => calls(["getGeneratedSummary", {}], ["getSummaryEvidence", {}]);
 
 async function main() {
+  await test("article X agent requires evidence and rejects invalid output", async () => {
+    const item = { id: "n:1", headline: "Company reports sales", summary: "Sales grew 6%." };
+    const read = () => calls(["getArticle", {}]);
+    const f = fixture([read(), final({ text: "Sales grew 6%. What changed?", sourceIds: ["n:1"] })]);
+    assert.equal(await generateArticleXPost(item, f.options), "Sales grew 6%. What changed?");
+    assert.deepEqual(f.requests[0].tool_choice, { type: "function", name: "getArticle" });
+    for (const result of [
+      { text: "a".repeat(281), sourceIds: ["n:1"] },
+      { text: "Read example.com", sourceIds: ["n:1"] },
+      { text: "What changed?", sourceIds: ["n:2"] },
+    ]) {
+      const invalid = fixture([read(), final(result)]);
+      await assert.rejects(generateArticleXPost(item, invalid.options));
+    }
+  });
+
   await test("generates both outputs without writing to the database", async () => {
     const f = fixture([summaryRead(), final(summary), socialRead(), final(drafts)]);
     const result = await generateBoth(f.db, f.options);

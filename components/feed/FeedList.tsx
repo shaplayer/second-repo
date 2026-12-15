@@ -15,7 +15,7 @@ import { clockET } from "@/lib/time";
 import { SignupForm } from "@/components/signup/SignupForm";
 import { trackEvent } from "@/lib/analytics/client";
 import { decodeEntities } from "@/lib/sec/text";
-import { shareLinks } from "@/lib/share";
+import { SharePopup } from "@/components/feed/SharePopup";
 
 type Counts = Partial<Record<Category | "all", number>>;
 
@@ -59,28 +59,10 @@ const stockHref = (it: FeedItem) => (it.ticker ? `/stock/${encodeURIComponent(it
 /** The AI summary (or the wait for it) that opens under a headline, in place. */
 function SummaryPanel({ item, headline, view, nested = false, retry }: { item: FeedItem; headline: string; view: SummaryView | undefined; nested?: boolean; retry?: () => void }) {
   const stock = stockHref(item);
-  const [origin, setOrigin] = useState("");
-  const [copyStatus, setCopyStatus] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const share = origin ? shareLinks(item.path, origin, headline) : null;
+  const summaryVersion = view?.status === "ready" ? JSON.stringify(view.summary) : view?.status;
   const links = (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1">
-      {share && (
-        <>
-          <a href={share.x} target="_blank" rel="noopener noreferrer" className="btn btn-dark">Share on X</a>
-          <a href={share.linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-soft">Share on LinkedIn</a>
-          <button type="button" className="btn btn-soft" onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(share.url);
-              trackEvent({ name: "share_link_copied", data: { kind: item.kind } });
-              setCopyStatus("Link copied.");
-            } catch {
-              setCopyStatus("Could not copy the link. Open the full page to copy it.");
-            }
-          }}>Copy link</button>
-        </>
-      )}
-      <span role="status" className="fine">{copyStatus}</span>
+      <SharePopup item={item} headline={headline} summaryVersion={summaryVersion} />
       {stock && <Link href={stock} className="text-sm font-bold no-underline">{tickerOf(item)} stock page</Link>}
       <Link href={item.path} className="text-sm font-bold no-underline">Open full page</Link>
       {view?.status === "ready" && view.summary.kind === "ai" && <span className="fine">AI-generated. Can contain mistakes.</span>}
@@ -313,7 +295,7 @@ export function FeedList(props: FeedListProps) {
             <SignupForm cik={it.cik} ticker={it.ticker} source={`feed:${it.ticker ?? it.cik}`} button={`Alert me on ${tickerOf(it)}`} tone="light" />
           </div>
         )}
-        {isOpen && <SummaryPanel item={it} headline={displayHeadline} view={view} nested={nested}
+        {isOpen && <SummaryPanel key={it.id} item={it} headline={displayHeadline} view={view} nested={nested}
           retry={summary.isError || summaryTimedOut ? () => { void client.resetQueries({ queryKey: summaryKey(it.id), exact: true }); } : undefined} />}
       </article>
     );

@@ -20,6 +20,8 @@ export const LIMITS = {
   summaryPerVisitor: { bucket: "summary:ip", max: 40, windowSeconds: 3600 },
   /** New summaries started by all visitors together, per day (a cost guard). */
   summaryPerDay: { bucket: "summary:all", max: 3000, windowSeconds: 86400 },
+  sharePerVisitor: { bucket: "share:ip", max: 20, windowSeconds: 3600 },
+  sharePerDay: { bucket: "share:all", max: 500, windowSeconds: 86400 },
 } as const satisfies Record<string, Limit>;
 
 /**
