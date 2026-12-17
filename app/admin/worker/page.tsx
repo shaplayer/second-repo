@@ -1,7 +1,6 @@
 "use client";
 
 import { AdminSection } from "@/components/admin/AdminSection";
-import { TestAlertForm } from "@/components/admin/TestAlertForm";
 import { exactET } from "@/lib/time";
 
 export default function AdminWorkerPage() {
@@ -20,7 +19,6 @@ export default function AdminWorkerPage() {
             </div>
           );
         })}</AdminSection>
-      <AdminSection title="Schedule a test email" section="test-alerts">{(data) => <TestAlertForm jobs={data} />}</AdminSection>
     </>
   );
 }

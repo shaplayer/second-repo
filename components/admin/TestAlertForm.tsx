@@ -60,7 +60,7 @@ export function TestAlertForm({ jobs }: { jobs: TestAlertJob[] }) {
       setSelected([]);
       setConfirm(false);
       setNote({ ok: true, text: "Test scheduled. Real emails will be sent when the worker is enabled." });
-      await client.invalidateQueries({ queryKey: ["admin"] });
+      await client.invalidateQueries({ queryKey: ["admin"], predicate: (query) => query.queryKey[1] !== "email-metrics" });
     } catch (error) {
       setNote({ ok: false, text: error instanceof Error ? error.message : "Could not schedule the test." });
     } finally { setBusy(false); }
@@ -76,7 +76,7 @@ export function TestAlertForm({ jobs }: { jobs: TestAlertJob[] }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not cancel the test.");
       setNote({ ok: true, text: "Cancelled remaining emails. An email already being sent cannot be recalled." });
-      await client.invalidateQueries({ queryKey: ["admin"] });
+      await client.invalidateQueries({ queryKey: ["admin"], predicate: (query) => query.queryKey[1] !== "email-metrics" });
     } catch (error) {
       setNote({ ok: false, text: error instanceof Error ? error.message : "Could not cancel the test." });
     } finally { setBusy(false); }

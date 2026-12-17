@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { StockPick } from "./data/picks";
 import type { TestAlertJob } from "./alerts/test-alerts";
 import type { NewsSource } from "./data/news-sources";
+import type { EmailMetrics } from "./email/metrics";
 
 export type AdminData = {
   session: { id: string };
@@ -58,5 +59,19 @@ export function recipientOptions(query: string | null) {
       `/api/admin/test-alerts?q=${encodeURIComponent(query ?? "")}`, signal,
     ),
     enabled: query !== null,
+  });
+}
+
+export function emailMetricsOptions() {
+  return queryOptions({
+    queryKey: ["admin", "email-metrics"] as const,
+    queryFn: ({ signal }) => fetchAdmin<EmailMetrics>("/api/admin/email-metrics", signal),
+    staleTime: 0,
+    gcTime: 60_000,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: false,
+    retry: false,
   });
 }

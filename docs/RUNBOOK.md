@@ -477,9 +477,16 @@ Browser suspension, a lost connection or an unavailable backend can delay update
 shown rather than claiming the last loaded data is fresh. API keys are still shown only once
 after creation and are never polled or cached.
 
-#### Schedule a test email
+#### Email metrics and test emails
 
-On **Worker & test email**, under **Schedule a test email**, search for and select individual active
+The **Emails** staff page loads account-wide Resend metrics for the last seven days on entry and
+when **Refresh metrics** is selected. The web app needs `RESEND_API_KEY` with access to the
+metrics endpoint; the key remains server-side. Resend can cache results for up to 15 minutes and
+may limit the period to the account's data retention window. Open and click metrics require
+tracking enabled on the sending domain; zero does not prove that tracking is enabled. These
+metrics include test emails and other email sent by the Resend account.
+
+On **Emails**, under **Schedule a test email**, search for and select individual active
 subscribers to the free pick list, review the suggested subject and message, and choose a future time
 in the time zone shown by your browser. Confirm that real emails will be sent, then schedule the test.
 It is labelled as a test and does not publish a pick. The recent-tests list shows each recipient's

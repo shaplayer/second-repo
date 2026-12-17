@@ -12,8 +12,9 @@ import { AdminPanelSkeleton, AdminStaffSkeleton } from "./AdminSkeleton";
 const routeSections: Record<string, (keyof AdminData)[]> = {
   "/admin": ["config", "jobs", "counts", "inquiries"],
   "/admin/picks": ["list-size", "scheduled-picks", "picks"],
-  "/admin/worker": ["jobs", "test-alerts"],
+  "/admin/worker": ["jobs"],
   "/admin/news-sources": ["news-sources"],
+  "/admin/emails": ["test-alerts"],
 };
 
 function AdminContent({ children, pathname }: { children: React.ReactNode; pathname: string }) {
@@ -26,7 +27,7 @@ function AdminContent({ children, pathname }: { children: React.ReactNode; pathn
   return <Suspense key={pathname} fallback={<AdminStaffSkeleton pathname={pathname} />}>
     <h1 className="m-0 text-[32px] font-extrabold tracking-[-0.03em]">Staff</h1>
     <AdminNav />
-    <p className="fine m-0">Data refreshes every 30 seconds.</p>
+    <p className="fine m-0">Staff data refreshes every 30 seconds. Email metrics refresh on request.</p>
     {children}
   </Suspense>;
 }
