@@ -65,11 +65,11 @@ export function parseBenzingaNews(payload: unknown): BenzingaItem[] {
     const tickers = articleTickers(value.stocks);
     const date = typeof value.created === "string" ? new Date(value.created) : null;
     if (!title) continue;
-    const headlineRejection = benzingaHeadlineRejection(title);
-    if (headlineRejection) {
-      console.warn(`[benzinga] article skipped: ${title} # ${headlineRejection}`);
-      continue;
-    }
+    // const headlineRejection = benzingaHeadlineRejection(title);
+    // if (headlineRejection) {
+    //   console.warn(`[benzinga] article skipped: ${title} # ${headlineRejection}`);
+    //   continue;
+    // }
     if (!/^https:\/\/[^\s]+$/i.test(url) || !tickers.length || !date || !Number.isFinite(date.getTime())) continue;
 
     let parsedUrl: URL;
