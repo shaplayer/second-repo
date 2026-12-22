@@ -21,7 +21,7 @@ const FEATURED: FeaturedRelease | null = {
   headline: "Goldgroup drills 12.82 meters at 4.04 g/t gold",
   summary: "The top result of six highlighted holes at its San Francisco Gold Project in Mexico, where it is studying a production restart.",
   pageUrl: "/goro/drill-results/",
-  releaseUrl: "https://finance.yahoo.com/markets/commodities/articles/goldgroup-intersects-12-82-meters-213000265.html",
+  releaseUrl: "/goro/press-release/",
   disclosureUrl: "/goro/drill-results/#disclosure",
   image: "/featured/goro-core.webp",
   paidBy: "Paid for by Relqo Media LLC, which was paid by Goldgroup Mining Inc.: $60,000 cash for our GORO campaign. BigStocks holds no shares. Not investment advice.",

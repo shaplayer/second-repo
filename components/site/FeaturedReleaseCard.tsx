@@ -18,7 +18,7 @@ export function FeaturedReleaseCard({ release }: { release: FeaturedRelease }) {
           </div>
           <div className="flex flex-col gap-2.5 md:flex-row">
             <a href={release.pageUrl} className="btn btn-lg btn-dark">See the drill results</a>
-            <a href={release.releaseUrl} target="_blank" rel="noopener sponsored" className="btn btn-lg btn-outline">Read the press release</a>
+            <a href={release.releaseUrl} className="btn btn-lg btn-outline">Read the press release</a>
           </div>
           <p className="m-0 rounded-[10px] bg-[#fffaf0] px-2.5 py-2 text-[13px] leading-normal text-amber">
             {release.paidBy} <a href={release.disclosureUrl} className="font-bold text-amber underline">Full disclosure</a>
