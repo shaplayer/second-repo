@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FeedList } from "@/components/feed/FeedList";
 import { SignupForm } from "@/components/signup/SignupForm";
+import { FeaturedReleaseCard } from "@/components/site/FeaturedReleaseCard";
 import { Shell } from "@/components/site/Shell";
 import { Countdown } from "@/components/ui/Countdown";
 import { SearchIcon } from "@/components/ui/Icons";
@@ -13,6 +14,7 @@ import { trendingCompanies, type Trending } from "@/lib/data/companies";
 import { feedCounts, getFeed, type FeedPage } from "@/lib/data/feed";
 import { latestFreePick, type StockPick } from "@/lib/data/picks";
 import { db } from "@/lib/db";
+import { featuredRelease } from "@/lib/featured-release";
 import { pickSchedule } from "@/lib/schedule";
 import { currentUser } from "@/lib/web/request";
 
@@ -43,6 +45,7 @@ export default async function Home() {
     safe<number[]>(() => (user ? alertCiks(pool, user.email) : Promise.resolve([])), []),
   ]);
   const schedule = pickSchedule();
+  const featured = featuredRelease();
   const fresh = mine.value.reduce((n, s) => n + s.fresh, 0);
   const mineLatest = mine.value.filter((s) => s.latest).sort((a, b) => b.latest!.publishedAt.localeCompare(a.latest!.publishedAt)).slice(0, 3);
   const pickIsToday = pick.value && Date.now() - Date.parse(pick.value.startsAt) < 20 * 3600_000;
@@ -73,6 +76,8 @@ export default async function Home() {
           </div>
         )}
       </section>
+
+      {featured && <FeaturedReleaseCard release={featured} />}
 
       <section id="pick" className="wrap pb-8">
         <div className="card-dark relative flex flex-wrap items-center gap-10 overflow-hidden rounded-[28px] px-4 py-6 md:rounded-[40px] md:px-11 md:py-10">
