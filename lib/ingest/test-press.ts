@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { Pool } from "pg";
 import { fakeDb } from "../../scripts/testing-fake-db";
 import { finish, test } from "../../scripts/testing";
+import { runWorker } from "../../scripts/worker";
+import { currentFeedUrl } from "../sec/current-feed";
 import { pollPressFeeds, resetPressBackoff } from "./press";
-import { result } from "./test-support";
+import { result, stubSec } from "./test-support";
 
 const feed = "https://wire.example.org/feed";
 const xml = `<rss><channel><item><title>Halcyon expands its business</title>
@@ -46,6 +49,36 @@ async function main() {
     const db = fakeDb(async () => result());
     const fetcher: typeof fetch = async () => { throw new Error("disabled feed fetched"); };
     assert.deepEqual(await pollPressFeeds(db, { feeds: [{ source: "wire", url: feed }], fetch: fetcher }), { sources: 0, newItems: [] });
+  });
+  await test("the main worker imports newswire RSS without polling Benzinga", async () => {
+    let queriedBenzinga = false;
+    const storedSources: unknown[] = [];
+    const client = fakeDb(async (sql, values) => {
+      if (sql.includes("from public.news_sources")) {
+        if (sql.includes("key = 'benzinga'")) {
+          queriedBenzinga = true;
+          return result([{ key: "benzinga", can_store_body: false }]);
+        }
+        return result([{ key: "businesswire", can_store_body: false }]);
+      }
+      if (sql.includes("insert into public.news")) {
+        storedSources.push(values[0]);
+        return result([{ id: "1" }]);
+      }
+      if (sql.includes("as items,") && sql.includes("as events")) return result([{ items: "0", events: "0" }]);
+      return result();
+    });
+    const db = new Pool();
+    Object.defineProperty(client, "release", { value: () => {} });
+    Object.defineProperties(db, { query: { value: client.query }, connect: { value: async () => client } });
+    const { client: sec } = stubSec({ [currentFeedUrl(0, 100)]: "<feed/>" });
+    try {
+      await runWorker({ db, sec, sending: false, summaries: false, once: true, pressFetch: async () => new Response(xml) });
+      assert.equal(queriedBenzinga, false, "the main worker checked the Benzinga source");
+      assert.deepEqual(storedSources, ["businesswire"]);
+    } finally {
+      await db.end();
+    }
   });
   if (!finish("ingest press")) process.exit(1);
 }
