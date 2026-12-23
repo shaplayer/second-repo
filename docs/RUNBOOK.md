@@ -427,6 +427,36 @@ already in progress may still finish. Review existing material separately if a l
 
 Keep `ALERTS_SENDING=off` in `.env` for now (add that line).
 
+#### Sync Benzinga news from SQLite
+
+Use Node.js 22.13 or newer. Point `DATABASE_URL` at the migrated Supabase Postgres database and
+make sure its Benzinga source is enabled. To run one pass from the project directory:
+
+```bash
+npm run db:import:sqlite -- --yes
+```
+
+The default source is `database.sqlite`. Set `BENZINGA_SQLITE_PATH` to use another file. The job
+opens SQLite read-only and writes only Benzinga news in batches. Reruns do not duplicate or change
+existing articles; the shared writer can fill in missing IDs and company links. It only stores
+article bodies if the destination allows them. If a batch fails, rerun the same command after
+fixing the error; earlier batches are already committed.
+
+To keep syncing, use `npm run db:import:sqlite -- --yes --watch` or start the PM2 job below. Each
+pass opens SQLite again so it can pick up rows added to the file, then waits 10 minutes before
+starting the next pass. Set `BENZINGA_SQLITE_SYNC_INTERVAL_SEC` to change the wait in seconds.
+The sync does not copy changes or deletions to existing articles.
+
+For PM2, set the SQLite path in the shell even if you are using the default file:
+
+```bash
+BENZINGA_SQLITE_PATH=./database.sqlite pm2 startOrRestart ecosystem.config.cjs --only bigstocks-benzinga-sqlite-import
+pm2 logs bigstocks-benzinga-sqlite-import --lines 50 --nostream
+```
+
+PM2 restarts the job with backoff if a pass fails. The sync is not included in normal PM2 starts
+without the path set.
+
 ### B2. Publish the new code (beside the old site)
 
 ```bash

@@ -1,5 +1,7 @@
 // PM2 process file for the DigitalOcean Droplet:  pm2 start ecosystem.config.cjs
-// Both processes read the .env file in this folder (never committed).
+// BigStocks processes read the .env file in this folder (never committed).
+const benzingaSqlitePath = process.env.BENZINGA_SQLITE_PATH;
+
 module.exports = {
   apps: [
     // {
@@ -35,6 +37,16 @@ module.exports = {
       max_memory_restart: "700M",
       exp_backoff_restart_delay: 2000,
     },
+    // Keep the SQLite sync out of normal deployments.
+    ...(benzingaSqlitePath ? [{
+      name: "bigstocks-benzinga-sqlite-import",
+      cwd: __dirname,
+      script: "node_modules/tsx/dist/cli.mjs",
+      args: "scripts/import-benzinga-sqlite.ts --yes --watch",
+      env: { NODE_ENV: "production", BENZINGA_SQLITE_PATH: benzingaSqlitePath },
+      kill_timeout: 30000,
+      exp_backoff_restart_delay: 2000,
+    }] : []),
     {
       // Umami analytics tracker
       name: "bigstocks-analytics",

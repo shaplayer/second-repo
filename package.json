@@ -11,6 +11,7 @@
     "test:ingest": "tsx scripts/run-tests.ts ingest",
     "test:coverage": "c8 --all --src lib --include 'lib/**/*.ts' --extension .ts --exclude '**/test-*.ts' --exclude-after-remap --reporter=text --reporter=html --reporter=lcov --reporter=cobertura npm test",
     "db:migrate": "tsx scripts/migrate.ts",
+    "db:import:sqlite": "tsx scripts/import-benzinga-sqlite.ts",
     "companies:load": "tsx scripts/load-companies.ts",
     "backfill": "tsx scripts/backfill.ts",
     "backup": "bash scripts/backup.sh",
