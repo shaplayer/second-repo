@@ -17,14 +17,14 @@ async function main() {
 
   await test("sharing encodes the item URL in each platform link", () => {
     const links = shareLinks("/release/123?source=a%26b", "https://bigstocks.com", "Revenue rises 20% & more 🚀");
-    assert.equal(new URL(links.x).searchParams.get("text"), "Revenue rises 20% & more 🚀\n\nRead full article at");
+    assert.equal(new URL(links.x).searchParams.get("text"), "Revenue rises 20% & more 🚀\n\nRead more: ");
     assert.equal(new URL(links.linkedin).searchParams.has("text"), false);
     for (const link of [links.x, links.linkedin]) {
       assert.equal(new URL(link).searchParams.get("url"), "https://bigstocks.com/release/123?source=a%26b");
     }
   });
 
-  await test("generated posts include disclosure and respect the exact 280-character budget", () => {
+  await test("generated posts include the read-more prompt and respect the exact 280-character budget", () => {
     const max = 280 - xShareText("", true).length - 1 - 23;
     assert.equal(validGeneratedXPost("a".repeat(max)), true);
     assert.equal(validGeneratedXPost("a".repeat(max + 1)), false);
@@ -33,7 +33,7 @@ async function main() {
     assert.equal(validGeneratedXPost("News 🚀"), false);
     assert.equal(validGeneratedXPost("Sales rose. What comes next?"), true);
     const links = shareLinks("/release/123", "https://bigstocks.com", "What changed?", true);
-    assert.equal(new URL(links.x).searchParams.get("text"), "What changed?\n\nAI-generated. Can contain mistakes.\n\nRead full article at");
+    assert.equal(new URL(links.x).searchParams.get("text"), "What changed?\n\nRead more: ");
     assert.equal(new URL(links.x).searchParams.get("url"), "https://bigstocks.com/release/123");
   });
 

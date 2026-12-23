@@ -1,11 +1,7 @@
 /**
  * Benzinga News API adapter. The token is sent only in the API request and never included in logs.
  */
-import { normalizeTicker } from "../sec/companies";
-import { htmlToText } from "../sec/text";
 import { inTransaction } from "../alerts/subscriptions";
-import { benzingaHeadlineRejection, benzingaLanguageRejection } from "./benzinga-filters";
-import { PRESS_USER_AGENT } from "./press";
 import type { PressItem } from "./rss";
 import type { Client, Pool, PoolClient } from "pg";
 
@@ -13,8 +9,6 @@ type Db = Pool | PoolClient | Client;
 
 export const BENZINGA_API_URL = "https://api.benzinga.com/api/v2/news";
 export const BENZINGA_PAGE_SIZE = 20;
-const REQUEST_TIMEOUT_MS = 15_000;
-const REFUSAL_BACKOFF_MS = 30 * 60_000;
 const refusedUntil = new Map<string, number>();
 /** Clears the in-memory refusal backoff between tests. */
 export const resetBenzingaBackoff = () => refusedUntil.clear();
@@ -25,155 +19,7 @@ export type BenzingaOptions = {
   now?: () => number;
 };
 
-const US_EXCHANGES = new Set([
-  "AMEX", "ARCA", "BATS", "CBOE", "NASDAQ", "NASDAQCM", "NASDAQGM", "NASDAQGS",
-  "NYSE", "NYSEAMERICAN", "NYSEARCA", "NYSEMKT", "OTC", "OTCPINK", "OTCQB", "OTCQX",
-]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isUsExchange(value: unknown): boolean {
-  return typeof value === "string" && US_EXCHANGES.has(value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
-}
-
-function articleTickers(stocks: unknown): string[] {
-  if (!Array.isArray(stocks)) return [];
-  const tickers = new Set<string>();
-  for (const value of stocks) {
-    if (!isRecord(value) || !isUsExchange(value.exchange) || typeof value.name !== "string") continue;
-    const ticker = normalizeTicker(value.name);
-    if (ticker) tickers.add(ticker);
-  }
-  return [...tickers];
-}
-
 export type BenzingaItem = PressItem & { tickers: string[]; sourceItemId: string | null; articleId: string | null };
-
-/** Converts Benzinga's article array into the normalized shape shared by news sources. */
-export function parseBenzingaNews(payload: unknown): BenzingaItem[] {
-  if (!Array.isArray(payload)) throw new Error("Benzinga API response is not a news-item array");
-
-  const out: BenzingaItem[] = [];
-  const seen = new Set<string>();
-  const seenIds = new Set<string>();
-  for (const value of payload) {
-    if (!isRecord(value)) continue;
-    const title = typeof value.title === "string" ? value.title.trim() : "";
-    const url = typeof value.url === "string" ? value.url.trim() : "";
-    const tickers = articleTickers(value.stocks);
-    const date = typeof value.created === "string" ? new Date(value.created) : null;
-    if (!title) continue;
-    // const headlineRejection = benzingaHeadlineRejection(title);
-    // if (headlineRejection) {
-    //   console.warn(`[benzinga] article skipped: ${title} # ${headlineRejection}`);
-    //   continue;
-    // }
-    if (!/^https:\/\/[^\s]+$/i.test(url) || !tickers.length || !date || !Number.isFinite(date.getTime())) continue;
-
-    let parsedUrl: URL;
-    try { parsedUrl = new URL(url); } catch { continue; }
-    const quote = parsedUrl.hostname.toLowerCase() === "www.benzinga.com" && /^\/quote\//i.test(parsedUrl.pathname);
-    const id = typeof value.id === "number" && Number.isSafeInteger(value.id) && value.id > 0 ? String(value.id) : null;
-    if (quote && !id) continue;
-    const sourceItemId = quote ? id : null;
-    const key = sourceItemId ? `id:${sourceItemId}` : `url:${url}`;
-    if (seen.has(key) || (id && seenIds.has(id))) continue;
-
-    const content = typeof value.body === "string" && value.body.trim()
-      ? value.body
-      : typeof value.teaser === "string" ? value.teaser : "";
-    const description = htmlToText(content);
-    const languageRejection = benzingaLanguageRejection(title, description);
-    if (languageRejection) {
-      console.warn(`[benzinga] article skipped: ${title} # ${languageRejection}`);
-      continue;
-    }
-    seen.add(key);
-    if (id) seenIds.add(id);
-    console.log(`[benzinga] article accepted: ${title}`);
-    out.push({
-      title,
-      url,
-      publishedAt: date.toISOString(),
-      ticker: tickers[0],
-      tickers,
-      sourceItemId,
-      articleId: id,
-      usListed: true,
-      company: null,
-      description,
-    });
-  }
-  return out;
-}
-
-function retryAfterMs(value: string | null, now: number): number | null {
-  if (!value) return null;
-  const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
-  const at = Date.parse(value);
-  return Number.isFinite(at) ? Math.max(at - now, 0) : null;
-}
-
-export async function fetchBenzingaNews(opts: BenzingaOptions = {}): Promise<BenzingaItem[]> {
-  const token = (opts.token ?? process.env.BENZINGA_API_TOKEN ?? "").trim();
-  if (!token) throw new Error("BENZINGA_API_TOKEN is required while the Benzinga source is enabled");
-
-  const now = opts.now ?? Date.now;
-  const host = new URL(BENZINGA_API_URL).host;
-  const until = refusedUntil.get(host) ?? 0;
-  if (until > now()) throw new Error("Benzinga API recently refused the request; backing off before retrying");
-
-  const url = new URL(BENZINGA_API_URL);
-  url.searchParams.set("pageSize", String(BENZINGA_PAGE_SIZE));
-  url.searchParams.set("displayOutput", "full");
-  url.searchParams.set("topic_group_by", "or");
-  url.searchParams.set("sort", "created:desc");
-  url.searchParams.set("token", token);
-
-  let response: Response;
-  try {
-    response = await (opts.fetch ?? fetch)(url, {
-      headers: { "User-Agent": PRESS_USER_AGENT, Accept: "application/json" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      redirect: "error",
-      cache: "no-store",
-    });
-  } catch {
-    throw new Error("Benzinga API request failed before a response was received");
-  }
-
-  if (response.status === 403 || response.status === 429) {
-    const retryAfter = retryAfterMs(response.headers.get("retry-after"), now());
-    refusedUntil.set(host, now() + Math.max(retryAfter ?? 0, REFUSAL_BACKOFF_MS));
-    throw new Error(`Benzinga API answered ${response.status}; backing off before retrying`);
-  }
-  if (!response.ok) throw new Error(`Benzinga API answered HTTP ${response.status}`);
-
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    throw new Error("Benzinga API returned invalid JSON");
-  }
-  return parseBenzingaNews(payload);
-}
-
-export async function pollBenzingaNews(
-  db: Db,
-  opts: BenzingaOptions = {},
-): Promise<{ sources: number; newItems: number[] }> {
-  const { rows } = await db.query<{ key: string; can_store_body: boolean }>(
-    `select key, can_store_body from public.news_sources where key = 'benzinga' and enabled`,
-  );
-  const source = rows[0];
-  if (!source) return { sources: 0, newItems: [] };
-
-  const items = await fetchBenzingaNews(opts);
-  return storeBenzingaNews(db, items);
-}
 
 /** Both the REST poller and stream serialize their writes, including company links. */
 export async function storeBenzingaNews(

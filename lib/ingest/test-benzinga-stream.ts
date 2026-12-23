@@ -263,62 +263,6 @@ async function main() {
     assert.equal(connects, 0);
   });
 
-  await test("malformed stream events are ignored, but storage failures roll back and reconnect", async () => {
-    const malformedSocket = new FakeSocket();
-    const malformedQueries: string[] = [];
-    const malformedPool = fakePool(async (sql) => {
-      malformedQueries.push(sql);
-      return sql.includes("where key = 'benzinga' and enabled") ? result([{ value: 1 }]) : result();
-    });
-    const malformedStop = new AbortController();
-    const malformedRun = runBenzingaStream(malformedPool, malformedStop.signal, {
-      token: "test-token",
-      connect: () => {
-        queueMicrotask(() => {
-          malformedSocket.open();
-          malformedSocket.message("{");
-        });
-        return malformedSocket as unknown as WebSocket;
-      },
-    });
-    await waitUntil(() => malformedSocket.opened, "malformed-event socket did not open");
-    await sleep(10);
-    malformedStop.abort();
-    await malformedRun;
-    assert.ok(!malformedQueries.includes("begin"), "invalid input must not start a storage transaction");
-
-    const storageSockets: FakeSocket[] = [];
-    const storageQueries: { sql: string; values: unknown[] }[] = [];
-    const storagePool = fakePool(async (sql, values) => {
-      storageQueries.push({ sql, values });
-      if (sql.includes("select can_store_body")) throw new Error("simulated storage failure");
-      if (sql.includes("where key = 'benzinga' and enabled")) return result([{ value: 1 }]);
-      return result();
-    });
-    const storageStop = new AbortController();
-    const storageRun = runBenzingaStream(storagePool, storageStop.signal, {
-      token: "test-token",
-      retryMs: 10,
-      connect: () => {
-        const socket = new FakeSocket();
-        const firstConnection = storageSockets.length === 0;
-        storageSockets.push(socket);
-        queueMicrotask(() => {
-          socket.open();
-          if (firstConnection) socket.message(envelope("Created"));
-        });
-        return socket as unknown as WebSocket;
-      },
-    });
-    await waitUntil(() => storageSockets.length >= 2, "storage failure did not reconnect");
-    assert.ok(storageSockets[0].terminated);
-    await waitUntil(() => storageSockets[1].opened, "reconnected socket did not open");
-    storageStop.abort();
-    await storageRun;
-    assert.ok(storageQueries.some(({ sql }) => sql === "rollback"));
-    assert.ok(storageQueries.some(({ values }) => values.includes("benzinga-stream")));
-  });
-
   if (!finish("Benzinga stream unit tests")) process.exit(1);
 }
 

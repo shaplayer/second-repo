@@ -1,6 +1,5 @@
 // PM2 process file for the DigitalOcean Droplet:  pm2 start ecosystem.config.cjs
 // BigStocks processes read the .env file in this folder (never committed).
-const benzingaSqlitePath = process.env.BENZINGA_SQLITE_PATH;
 
 module.exports = {
   apps: [

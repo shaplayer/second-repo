@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fakeDb } from "../../scripts/testing-fake-db";
 import { finish, test } from "../../scripts/testing";
 import { importBenzingaSqlite, runBenzingaSqlite } from "./benzinga-sqlite";
-import { pollBenzingaNews, storeBenzingaNews, type BenzingaItem } from "./benzinga";
+import { storeBenzingaNews, type BenzingaItem } from "./benzinga";
 import { result } from "./test-support";
 
 const item: BenzingaItem = {
@@ -76,11 +76,6 @@ async function main() {
       assert.deepEqual(await storeBenzingaNews(db, [item]), { sources: 1, newItems: [5] });
       assert.ok(queries.includes("commit"));
     }
-  });
-  await test("disabled source does not request Benzinga", async () => {
-    const db = fakeDb(async () => result());
-    const fetcher: typeof fetch = async () => { throw new Error("unexpected network request"); };
-    assert.deepEqual(await pollBenzingaNews(db, { token: "", fetch: fetcher }), { sources: 0, newItems: [] });
   });
   await test("insertion failure rolls back and propagates", async () => {
     const queries: string[] = [];
