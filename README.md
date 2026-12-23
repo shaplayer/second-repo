@@ -41,9 +41,10 @@ Text search is debounced by 250 ms; obsolete requests are aborted. Failed reques
 and offer a retry instead of treating an error as an empty feed.
 
 Opening a headline uses an item-keyed summary query. Pending summaries are checked every three
-seconds, up to 40 successful checks; ready/unavailable results stop polling. Summaries and feed data
-come from database-backed API routes, not outside services. Sign-out reloads the document and clears
-the in-memory query cache; feed keys also separate accounts.
+seconds, up to 40 successful checks; ready/unavailable results stop polling. AI writes the summary
+only; the source title (or the plain headline for an untitled filing) stays the same. Summaries and
+feed data come from database-backed API routes, not outside services. Sign-out reloads the document
+and clears the in-memory query cache; feed keys also separate accounts.
 
 ## Run locally
 

@@ -202,8 +202,8 @@ export function filingCategory(f: FilingLike, opts: PlainOptions = {}): Category
 }
 
 /**
- * The headline to show before any summary exists: built only from what kind of filing it is, so it
- * is always true. "Released earnings results", "Quarterly report filed", "Executive or board change".
+ * The fallback when a filing has no source title, built only from the kind of filing:
+ * "Released earnings results", "Quarterly report filed", "Executive or board change".
  */
 export function plainHeadline(f: FilingLike, opts: PlainOptions = {}): string {
   const found = info(f.form, opts);
