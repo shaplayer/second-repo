@@ -51,9 +51,15 @@ and clears the in-memory query cache; feed keys also separate accounts.
 ```bash
 npm install
 cp .env.example .env        # fill in DATABASE_URL and SEC_USER_AGENT
-npm run db:init             # create tables (subscribers, news_items, alerts)
+npm run db:migrate -- --dry-run  # inspect the pending baseline
+npm run db:migrate -- --yes      # create tables on a new PostgreSQL 15+ database
 npm run dev                 # http://localhost:3000
 ```
+
+The baseline is for a new database; it cannot upgrade an existing Supabase database in place.
+The migration role owns the tables. See [`docs/RUNBOOK.md`](docs/RUNBOOK.md) for database setup.
+To test migrations against a disposable empty PostgreSQL database, set `TEST_DATABASE_URL` and run
+`npx tsx lib/db/test-migrate.ts`. This test creates and changes objects in that database.
 
 No database or internet? Preview with fictional sample data (dev only, never in production):
 
@@ -83,7 +89,7 @@ It tests every source from your server, then the database, and prints the fix fo
 | `fetch failed` behind a corporate proxy | Node's `fetch` ignores `HTTPS_PROXY`: start Node with `NODE_USE_ENV_PROXY=1` (Node ≥ 22.21). |
 | SEC returns 403 | Set `SEC_USER_AGENT` to your company name and a real contact email. |
 | A newswire returns 403 | It's blocking or rate-limiting your server. The site backs off automatically; don't poll faster. |
-| `news_items` missing / empty | Run `npm run db:init`, then `npm run ingest:once`, and keep `npm run ingest` running under PM2. |
+| `news` missing / empty | Run `npm run db:migrate -- --yes`, load companies, and keep the worker running under PM2. |
 | Last ingest is old | `pm2 status`, then `pm2 logs bigstocks-ingest`. |
 
 Scripts read `.env` if it exists, and otherwise use variables already set in the environment (PM2, systemd, shell).
@@ -109,7 +115,7 @@ Worker failure logs include round and tool counts, retrieved evidence count, pen
 1. In `.env`: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY=re_...`, `EMAIL_FROM="BigStocks <alerts@yourdomain.com>"`
    (verify that domain in Resend first), your SMS provider (`SMS_PROVIDER` + keys), `COMPANY_POSTAL_ADDRESS`
    (required in marketing email), and `ADMIN_PASSWORD`.
-2. `npm run db:init` (adds premium members, unsubscribe links and the send queue; safe to re-run).
+2. `npm run db:migrate -- --yes` (creates the current schema on a new database; safe to re-run).
 3. Open **`/admin`**, sign in, enter ticker + price, pick **Free alert** (everyone) or **Premium pick** (members with
    `subscribers.premium = true`), add a note, send yourself a test, then **Review → Send now**.
 
@@ -155,7 +161,7 @@ Other links and the audience number live in `lib/site.ts`. `NEXT_PUBLIC_*` value
 ```bash
 git clone <repo> /var/www/bigstocks && cd /var/www/bigstocks
 npm ci && cp .env.example .env && nano .env
-npm run db:init && npm run ingest:once
+npm run db:migrate -- --yes
 npm run build
 pm2 start ecosystem.config.cjs && pm2 save
 ```
@@ -280,4 +286,32 @@ Sponsored alerts must include `"sponsor_comp"` (e.g. `"BigStocks received $47,00
 npm run lint   # typecheck
 npm test       # feed parser tests
 npm run build
+```
+
+## Import supabase roles into local postgres
+
+```sql
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN NOINHERIT;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN NOINHERIT;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN NOINHERIT BYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'supabase_admin') THEN
+    CREATE ROLE supabase_admin NOLOGIN NOINHERIT BYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'supabase_auth_admin') THEN
+    CREATE ROLE supabase_auth_admin NOLOGIN NOINHERIT;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'authenticator') THEN
+    CREATE ROLE authenticator NOINHERIT LOGIN;
+    GRANT anon, authenticated, service_role TO authenticator;
+  END IF;
+END
+$$;
 ```

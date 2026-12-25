@@ -1,7 +1,8 @@
 /**
  * Copy the two old databases into the unified tables (plan Phase 1, step 3).
  *
- *   DATABASE_URL            the one database (Supabase). The old app's tables are already in it.
+ *   DATABASE_URL            the destination database. Legacy app tables must be staged in it first;
+ *                           the PostgreSQL baseline does not create or populate those tables.
  *   DATASITE_DATABASE_URL   the data site's own Postgres. Leave unset to copy only the old app's tables.
  *
  *   npm run backfill -- --dry-run            # do everything, print the counts, then undo it all

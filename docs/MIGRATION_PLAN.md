@@ -1,5 +1,8 @@
 # BigStocks: audit and migration plan (one system, free and license-free data)
 
+> Historical plan: the old Supabase migration chain was replaced by the PostgreSQL baseline in
+> `db/migrations/`. This document describes the original transition, not the current install procedure.
+
 Status: **plan approved with the owner's decisions in §6; no code changed yet.** Written Nov 10, 2026.
 
 Repos audited:
@@ -340,7 +343,7 @@ alert_events (                                   -- the queue, the dedupe and th
 
 ### 4.1 As built (Phase 1, Nov 12): where the real tables differ from the outline
 
-The migration files are in `supabase/migrations/` (`20261112…`). They follow the outline above except for these points, each made for a stated reason:
+The historical migration files (available in Git history) followed the outline above except for these points, each made for a stated reason:
 
 - **Companies without a ticker are allowed** (`companies.ticker` may be empty), so a company that has only filed to go public still has a row for its filings. A second table, `company_tickers`, maps every ticker to its company, including second share classes (GOOG and GOOGL are one company).
 - **The company list holds every ticker in the SEC's file** (Nasdaq, NYSE, Cboe and OTC), not Nasdaq and NYSE only. The old sites let people follow OTC companies; leaving those out would have dropped their follows. Pages can still choose what to feature.

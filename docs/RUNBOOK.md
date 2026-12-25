@@ -154,13 +154,18 @@ with `main`.)
 
 ## Part A. Moving the data (plan Phases 0 and 1)
 
+**Current database setup:** The migrations now create an app-only baseline on a new PostgreSQL 15+
+database. The historical Supabase migration chain has been removed. The legacy data-copy steps below
+describe the earlier move and require separately staged source tables; they do not automatically import
+an existing Supabase database into a new one.
+
 ### A1. What you need before you start
 
 | What | Where to find it |
 |---|---|
-| The Supabase connection string | Supabase dashboard, your project, **Connect**, "Session pooler" (port 5432). Not the transaction pooler (port 6543). The summary worker uses a dedicated session to listen for new reader-requested jobs and still polls every two seconds as a fallback. |
-| The data site's database connection string | The `DATABASE_URL` line in the `.env` file the data site uses on the Droplet today |
-| Supabase's certificate file | Supabase dashboard, your project, **Database settings**, "SSL Configuration", **Download certificate**. Save it on the Droplet, for example as `~/supabase-ca.crt` |
+| The PostgreSQL connection string | PostgreSQL 15+ database; use a session connection, not a transaction pooler. The summary worker listens for jobs on a dedicated session. |
+| The data site's database connection string | Only for a legacy data move: the `DATABASE_URL` line in the old data site's `.env` |
+| The database CA certificate | Your database provider, if the database is remote; save it on the Droplet, for example as `~/postgres-ca.crt` |
 | Your SEC contact line | Your real company name and an email address someone reads, for example `Acme Research LLC sec-contact@acme-research.com` |
 
 Make the settings file once, from the example, and protect it:
@@ -177,22 +182,21 @@ chmod 600 .env
 nano .env
 ```
 
-Fill in these four lines now (never in git, never in chat). The rest of the file is for Part B:
+Fill in the applicable lines now (never in git, never in chat). The rest of the file is for Part B:
 
 ```
-DATABASE_URL=<the Supabase connection string>
-DATABASE_SSL_CA=/home/<you>/supabase-ca.crt
-DATASITE_DATABASE_URL=<the data site's connection string>
+DATABASE_URL=<the PostgreSQL connection string>
+DATABASE_SSL_CA=/home/<you>/postgres-ca.crt
+DATASITE_DATABASE_URL=<the old data site's connection string, only for a legacy move>
 SEC_USER_AGENT="<your company name> <your monitored email>"
 ```
 
 The server needs Node.js 20 or newer (`node -v` shows the version; 22 is what the checks run on) and
 PM2, which the data site already uses.
 
-The connection to Supabase is always encrypted, because it carries email addresses and consent
-records. With the `DATABASE_SSL_CA` line, every tool and the site also check that the server at the
-other end really is Supabase's; without it the connection is encrypted but not checked. (The data
-site's own database is on the Droplet itself, so it needs neither.)
+Remote database connections are encrypted by default because they carry email addresses and consent
+records. With `DATABASE_SSL_CA`, the tools and site also verify the server's certificate; without it
+they do not verify the certificate. Local connections do not need that setting.
 
 The backup tool has to be at least as new as the database server. Supabase runs Postgres 15 or 17, so
 install the version 17 client once:
@@ -233,48 +237,27 @@ Run the backup again right before step A6 (the switch-over).
 
 ### A3. Create the new tables
 
-Do this at a quiet time, and not while a backup (A2) is still running. Most of the files only add
-new tables. A few touch things the old app uses, for a moment each: they add columns to the `picks`
-table and update the small function that runs when someone signs up on the old app. Both old sites
-keep working. If one of those files has to wait more than five seconds for a table that is in use,
-it steps back, changes nothing and tries again a few times; if it still cannot get in, the command
-stops with a message saying so, and you run it again a little later.
+Point `DATABASE_URL` at a new PostgreSQL 15+ database. The connection role needs permission to
+create a schema and objects in `public`. Use that same role for the site and worker: it owns the
+tables and can access their rows despite row-level security. A separate application role requires
+explicit grants and RLS policies.
 
-First, one check. In the Supabase dashboard, open the **SQL Editor** and run:
-
-```sql
-select 'function ' || proname as what, pg_get_userbyid(proowner) as owner
-  from pg_proc where pronamespace = 'public'::regnamespace and proname = 'handle_new_user'
-union all
-select 'table ' || relname, pg_get_userbyid(relowner)
-  from pg_class where relnamespace = 'public'::regnamespace and relname in ('picks', 'profiles');
-```
-
-Every line should say `postgres`. If one does not, stop and ask: the files would be refused (safely,
-with nothing changed), and the fix is a one-line change of owner.
-
-Now see what would be applied:
+Inspect the pending baseline:
 
 ```bash
 npm run db:migrate -- --dry-run
 ```
 
-You should see every file dated `202611…` listed as "would apply", and seven older files counted
-as already applied. Then apply them:
+Then apply it:
 
 ```bash
 npm run db:migrate -- --yes
 ```
 
-If the dry run lists files dated `202610…` as "would apply", your database's history does not record
-the old app's tables. Use this instead, which marks those seven as done without running them:
-
-```bash
-npm run db:migrate -- --baseline 20261014004200 --yes
-```
-
-Nothing the old app or the old data site uses is removed, so both keep working. Each file is applied
-completely or not at all, and the command is safe to run again.
+Migration history is stored in `bigstocks_migrations.schema_migrations`. Each file is transactional;
+running the command again does not reapply it. The baseline does not upgrade existing tables or
+import their data. Do not mark it as applied to an existing database without a separately verified
+schema and data migration.
 
 ### A4. Load the company list
 
