@@ -439,6 +439,18 @@ pm2 logs bigstocks-benzinga-sqlite-import --lines 50 --nostream
 PM2 restarts the job with backoff if a pass fails. The sync is not included in normal PM2 starts
 without the path set.
 
+#### Log news rows from the PostgreSQL backup
+
+With `clean_backup.sql` in the project directory, run:
+
+```bash
+npm run --silent db:import:news
+```
+
+The script writes only the `COPY public.news` data rows to stdout, one tab-separated row per line,
+preserving PostgreSQL's escape sequences and `\N` null markers. It does not execute SQL or connect
+to a database.
+
 ### B2. Publish the new code (beside the old site)
 
 ```bash

@@ -18,3 +18,4 @@ backfill-report-*.json
 *audit_*.md
 archive.sh
 *.sqlite
+*.sql
