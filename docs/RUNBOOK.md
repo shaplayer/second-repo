@@ -439,6 +439,22 @@ pm2 logs bigstocks-benzinga-sqlite-import --lines 50 --nostream
 PM2 restarts the job with backoff if a pass fails. The sync is not included in normal PM2 starts
 without the path set.
 
+#### Import filings and news from the PostgreSQL backup
+
+With `clean_backup.sql` in the project directory and the referenced companies already imported
+into the database at `DATABASE_URL`, run:
+
+```bash
+npm run db:import -- filings
+npm run db:import -- news
+```
+
+Run the filings import before importing news that references those filings. Each command streams
+only its table's `COPY` block into a temporary table and inserts missing rows in one transaction.
+The news import lets PostgreSQL assign new article IDs rather than reusing backup IDs. Existing
+rows are unchanged. The commands report copied and inserted counts; if an import fails, none
+of that run's rows are committed.
+
 #### Log news rows from the PostgreSQL backup
 
 With `clean_backup.sql` in the project directory, run:

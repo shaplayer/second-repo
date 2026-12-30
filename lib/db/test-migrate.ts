@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { Client } from "pg";
 import { finish, test } from "../../scripts/testing";
 import { migrate, readMigrations } from "./migrate";
+
+function importBackup(target: "filings" | "news", cwd: string, url: string) {
+  const tsx = createRequire(import.meta.url).resolve("tsx/cli");
+  const script = fileURLToPath(new URL("../../scripts/import-rows.ts", import.meta.url));
+  return promisify(execFile)(process.execPath, [tsx, script, target], {
+    cwd, env: { ...process.env, DATABASE_URL: url }, timeout: 15_000,
+  });
+}
 
 async function main() {
   const url = process.env.TEST_DATABASE_URL;
@@ -78,6 +90,72 @@ async function main() {
          values ('TEST', 'Test', 'pick', 'Test', 'Test', 'Test', 'free') returning id`,
       );
       await assert.rejects(client.query(`delete from public.picks where id = $1`, [picks[0].id]), /cannot be deleted/i);
+    });
+
+    await test("filings COPY decodes backup data, skips duplicates, and rejects a truncated block", async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "bigstocks-import-"));
+      const backup = path.join(dir, "clean_backup.sql");
+      const runImport = () => importBackup("filings", dir, url);
+      const header = "COPY public.filings (title, accession, cik, form, accepted_at, filed_date, primary_url, index_url) FROM stdin;";
+      const row = (n: string, title: string) => [
+        title, `0000000042-26-${n}`, "42", "8-K", "2026-01-02T03:04:05Z", "2026-01-02",
+        "https://www.sec.gov/Archives/test.htm", "https://www.sec.gov/Archives/test-index.htm",
+      ].join("\t");
+
+      try {
+        await client.query(`insert into public.companies (cik, name) values (42, 'Test Company')`);
+        writeFileSync(backup, [
+          "COPY public.companies (cik, name) FROM stdin;", "42\tIgnored company row", "\\.",
+          header, row("000001", String.raw`Revenue\tupdate\nNext line \\ details`), row("000002", "\\N"), "\\.", "",
+        ].join("\n"));
+        assert.match((await runImport()).stdout, /copied 2, inserted 2/);
+
+        writeFileSync(backup, [header, row("000001", "Changed title"), "\\.", ""].join("\n"));
+        assert.match((await runImport()).stdout, /copied 1, inserted 0/);
+
+        writeFileSync(backup, [header, row("000003", "Truncated backup"), ""].join("\n"));
+        await assert.rejects(runImport(), { stderr: /Missing COPY terminator for public\.filings/ });
+
+        const { rows } = await client.query(`select accession, title from public.filings order by accession`);
+        assert.deepEqual(rows, [
+          { accession: "0000000042-26-000001", title: "Revenue\tupdate\nNext line \\ details" },
+          { accession: "0000000042-26-000002", title: null },
+        ]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    await test("news COPY generates article IDs and skips duplicate source items", async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "bigstocks-import-"));
+      try {
+        const { rows: [existing] } = await client.query<{ id: string }>(
+          `insert into public.news (source, source_item_id, title, url, published_at)
+           values ('benzinga', 'existing-item', 'Original title', 'https://example.invalid/original', now())
+           returning id`,
+        );
+        writeFileSync(path.join(dir, "clean_backup.sql"), [
+          "COPY public.news (id, source, source_item_id, title, url, published_at) FROM stdin;",
+          `${existing.id}\tbenzinga\tnew-item\tImported title\thttps://example.invalid/imported\t2026-01-02T03:04:05Z`,
+          "99999\tbenzinga\texisting-item\tDuplicate title\thttps://example.invalid/duplicate\t2026-01-02T03:04:05Z",
+          "\\.", "",
+        ].join("\n"));
+        assert.match((await importBackup("news", dir, url)).stdout, /copied 2, inserted 1/);
+        assert.match((await importBackup("news", dir, url)).stdout, /copied 2, inserted 0/);
+
+        const { rows } = await client.query<{ id: string; source_item_id: string; title: string }>(
+          `select id, source_item_id, title from public.news order by source_item_id`,
+        );
+        assert.deepEqual(rows.map(({ source_item_id, title }) => [source_item_id, title]), [
+          ["existing-item", "Original title"],
+          ["new-item", "Imported title"],
+        ]);
+        assert.equal(rows[0].id, existing.id);
+        assert.notEqual(rows[1].id, existing.id);
+        assert.notEqual(rows[1].id, "99999");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     await test("a failed migration rolls back its changes and is not recorded", async () => {
