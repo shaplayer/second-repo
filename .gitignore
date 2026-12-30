@@ -17,3 +17,5 @@ backfill-report-*.json
 *.txt
 *audit_*.md
 archive.sh
+*.sqlite
+*.sql

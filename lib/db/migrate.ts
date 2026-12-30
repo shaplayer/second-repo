@@ -1,21 +1,20 @@
 /**
- * Applies the SQL files in supabase/migrations/ in order, once each.
+ * Applies the SQL files in db/migrations/ in order, once each.
  *
- * It keeps its record in supabase_migrations.schema_migrations, the same table the Supabase tools
- * use, so this runner and `supabase db push` agree on what has been applied. Each file runs in its own
- * transaction: it either applies completely or not at all.
+ * History is kept in bigstocks_migrations.schema_migrations. Each file runs in its own transaction:
+ * it either applies completely or not at all.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Client } from "pg";
 
 export type Migration = { version: string; name: string; file: string; sql: string };
-export type MigrateResult = { applied: string[]; baselined: string[]; alreadyApplied: number; pending: string[] };
+export type MigrateResult = { applied: string[]; alreadyApplied: number; pending: string[] };
 
 const FILE_RE = /^(\d{14})_([a-z0-9_]+)\.sql$/;
 const LOCK_ID = 74_219_100;
 
-export function readMigrations(dir = path.join(process.cwd(), "supabase/migrations")): Migration[] {
+export function readMigrations(dir = path.join(process.cwd(), "db/migrations")): Migration[] {
   const out: Migration[] = [];
   for (const file of readdirSync(dir).sort()) {
     const m = FILE_RE.exec(file);
@@ -30,48 +29,8 @@ export function readMigrations(dir = path.join(process.cwd(), "supabase/migratio
   return out;
 }
 
-/** The columns of the history table, creating it first if needed. A dry run creates nothing: no table means no columns. */
-async function historyColumns(client: Client, dryRun: boolean): Promise<Set<string>> {
-  // Created only when missing: "create ... if not exists" asks for the right to create even when the
-  // table is already there, and on a hosted database another role may own it.
-  const { rows: there } = await client.query<{ there: boolean }>(`select to_regclass('supabase_migrations.schema_migrations') is not null as there`);
-  if (!dryRun && !there[0].there) {
-    await client.query(`create schema if not exists supabase_migrations`);
-    await client.query(
-      `create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text)`,
-    );
-  }
-  const { rows } = await client.query<{ column_name: string }>(
-    `select column_name from information_schema.columns
-      where table_schema = 'supabase_migrations' and table_name = 'schema_migrations'`,
-  );
-  return new Set(rows.map((r) => r.column_name));
-}
-
-async function record(client: Client, cols: Set<string>, m: Migration) {
-  const names = ["version"];
-  const values: unknown[] = [m.version];
-  if (cols.has("name")) {
-    names.push("name");
-    values.push(m.name);
-  }
-  if (cols.has("statements")) {
-    names.push("statements");
-    values.push([m.sql]);
-  }
-  const placeholders = names.map((_, i) => "$" + (i + 1)).join(", ");
-  await client.query(
-    `insert into supabase_migrations.schema_migrations (${names.join(", ")}) values (${placeholders})`,
-    values,
-  );
-}
-
 export type MigrateOptions = {
   dir?: string;
-  /** Mark every migration up to and including this version as applied without running it. */
-  baseline?: string;
-  /** Stop after this version (used by tests to seed old data before the new files run). */
-  upTo?: string;
   dryRun?: boolean;
   log?: (line: string) => void;
   /**
@@ -92,28 +51,27 @@ const GAVE_WAY = new Set(["55P03", "40P01"]);
 export async function migrate(client: Client, opts: MigrateOptions = {}): Promise<MigrateResult> {
   const log = opts.log ?? (() => {});
   const all = readMigrations(opts.dir);
-  const result: MigrateResult = { applied: [], baselined: [], alreadyApplied: 0, pending: [] };
+  const result: MigrateResult = { applied: [], alreadyApplied: 0, pending: [] };
   await client.query(`select pg_advisory_lock($1)`, [LOCK_ID]);
   try {
-    const cols = await historyColumns(client, opts.dryRun === true);
+    const { rows: there } = await client.query<{ there: boolean }>(
+      `select to_regclass('bigstocks_migrations.schema_migrations') is not null as there`,
+    );
+    if (!opts.dryRun && !there[0].there) {
+      await client.query(`create schema if not exists bigstocks_migrations`);
+      await client.query(
+        `create table if not exists bigstocks_migrations.schema_migrations
+          (version text primary key, name text not null, applied_at timestamptz not null default now())`,
+      );
+    }
     const done = new Set(
-      cols.size
-        ? (await client.query<{ version: string }>(`select version from supabase_migrations.schema_migrations`)).rows.map((r) => r.version)
+      there[0].there
+        ? (await client.query<{ version: string }>(`select version from bigstocks_migrations.schema_migrations`)).rows.map((r) => r.version)
         : [],
     );
     for (const m of all) {
       if (done.has(m.version)) {
         result.alreadyApplied++;
-        continue;
-      }
-      if (opts.upTo && m.version > opts.upTo) {
-        result.pending.push(m.file);
-        continue;
-      }
-      if (opts.baseline && m.version <= opts.baseline) {
-        if (!opts.dryRun) await record(client, cols, m);
-        result.baselined.push(m.file);
-        log(`marked as already applied: ${m.file}`);
         continue;
       }
       if (opts.dryRun) {
@@ -127,7 +85,10 @@ export async function migrate(client: Client, opts: MigrateOptions = {}): Promis
         try {
           await client.query(`select set_config('lock_timeout', $1, true)`, [`${Math.max(0, Math.floor(opts.lockTimeoutMs ?? 5000))}ms`]);
           await client.query(m.sql);
-          await record(client, cols, m);
+          await client.query(
+            `insert into bigstocks_migrations.schema_migrations (version, name) values ($1, $2)`,
+            [m.version, m.name],
+          );
           await client.query("commit");
           break;
         } catch (e) {

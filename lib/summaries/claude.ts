@@ -11,7 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { OpenRouter } from "@openrouter/sdk";
 import type { SummaryInput, Summarizer } from "./common";
 import { SummaryRefused, SCHEMA, SYSTEM, debugFetch } from "./common";
-import { parseSummaryJSON, parseOpenRouterSummaryJSON, parseSummaryText } from "./parser";
+import { parseSummaryJSON, parseOpenRouterSummaryJSON, parseCompatibleSummary } from "./parser";
 
 function requiredEnv(name: string): string {
   const value = process.env[name]?.trim();
@@ -134,7 +134,7 @@ export const summarizeWithAnthropic: Summarizer = async (input) => {
         outputTokens: response?.usage?.completionTokens ?? 0,
       };
     } else {
-      // SDK call for openrouter and local models
+      // Anthropic-compatible providers can return structured JSON or plain text.
       const response = await (client as Anthropic).messages.create({
         model: summarymodel(),
         max_tokens: 16000,
@@ -147,7 +147,7 @@ export const summarizeWithAnthropic: Summarizer = async (input) => {
       const out = response.content.find((b) => b.type === "text");
       if (!out || out.type !== "text") throw new SummaryRefused("No summary came back.");
       return {
-        ...typeof out.text === "object" ? parseSummaryJSON(out.text) : parseSummaryText(out.text),
+        ...parseCompatibleSummary(out.text),
         model: response.model || summarymodel(),
         inputTokens: response.usage.input_tokens ?? 0,
         outputTokens: response.usage.output_tokens ?? 0,

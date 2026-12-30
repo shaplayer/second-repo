@@ -203,7 +203,7 @@ export async function processSummaryJobs(
             source_url, input_tokens, output_tokens)
          values ($1, $2, 'ai', $3, $4, $5, $6, $7, '', $8, $9, $10, $11, $12, $13)
          on conflict do nothing`,
-        [job.accession, job.news_id, s.model, PROMPT_VERSION, s.headline, s.oneSentence, s.bullets, s.tone, s.importance, doc.category,
+        [job.accession, job.news_id, s.model, PROMPT_VERSION, item.headline, s.oneSentence, s.bullets, s.tone, s.importance, doc.category,
           doc.sourceUrl, s.inputTokens, s.outputTokens],
       );
       await finish("done", null);

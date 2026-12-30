@@ -115,9 +115,10 @@ export function toFeedItem(r: Row): FeedItem {
   const filing = r.kind === "f";
   const form = r.form ?? "";
   const fallback = filing ? r.release_title?.trim() || plainHeadline({ form, items: r.items }, { listed: r.listed }) : r.release_title ?? "";
+  const oneSentence = r.s_one?.trim() || r.s_headline;
   const summary: FeedSummary | null =
-    r.s_kind && r.s_headline
-      ? { kind: r.s_kind, oneSentence: r.s_one?.trim() || r.s_headline, bullets: r.s_bullets ?? [] }
+    r.s_kind && oneSentence
+      ? { kind: r.s_kind, oneSentence, bullets: r.s_bullets ?? [] }
       : null;
   return {
     id: `${r.kind}:${r.ref}`,
@@ -130,8 +131,7 @@ export function toFeedItem(r: Row): FeedItem {
     formCode: filing ? form : null,
     items: r.items ?? [],
     sourceName: r.source_name,
-    // A summary's headline says what happened; until there is one, the release's own title or the plain name of the filing.
-    headline: r.s_headline?.trim() || fallback,
+    headline: r.s_kind === "rule" ? r.s_headline?.trim() || fallback : fallback,
     publishedAt: new Date(r.at).toISOString(),
     path: filing ? `/filing/${r.ref}` : `/release/${r.ref}`,
     originalUrl: r.original_url,

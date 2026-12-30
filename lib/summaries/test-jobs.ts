@@ -5,7 +5,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool, QueryResult } from "pg";
 import { parseSummaryJSON } from "./parser";
 import { processSummaryJobs, requestSummary, SUMMARY_JOB_CHANNEL } from "./jobs";
-import { SummaryRefused, type SummaryInput, type SummaryOutput, type Summarizer } from "./common";
+import { PROMPT_VERSION, SummaryRefused, type SummaryInput, type SummaryOutput, type Summarizer } from "./common";
+import { getFeedItem } from "../data/feed";
 import type { SecClient } from "../sec/client";
 import { finish, test } from "../../scripts/testing";
 import { fakeDb } from "../../scripts/testing-fake-db";
@@ -14,7 +15,6 @@ import { runSummaryLoop } from "../../scripts/worker";
 const AAPL = 320193;
 const folder = (acc: string) => `https://www.sec.gov/Archives/edgar/data/${AAPL}/${acc.replace(/-/g, "")}`;
 const good = {
-  headline: "Sales rose 6% in the quarter",
   one_sentence: "Sales grew 6% from a year ago.",
   bullets: ["Sales were $94 billion.", "Profit rose 8%."],
   tone: "Good news",
@@ -307,12 +307,15 @@ async function main() {
     assert.equal((await requestSummary(f.db, "f:9999999999-26-000001", visitor)).status, "unavailable");
   });
 
-  await test("the worker saves an AI summary with its source and model, then serves it without rewriting", async () => {
+  await test("the worker saves an AI summary without changing the item's title", async () => {
     const f = createFixture();
     const accession = "0000320193-26-000201";
     const url = secUrl(accession, "q.htm");
     f.addFiling(accession, "10-Q", { primaryUrl: url, primaryDocument: "q.htm" });
-    await requestSummary(f.db, `f:${accession}`, { visitor: "203.0.113.5" });
+    const id = `f:${accession}`;
+    const title = (await getFeedItem(f.db, id))?.headline;
+    assert.equal(title, "Company update");
+    await requestSummary(f.db, id, { visitor: "203.0.113.5" });
     const seen: SummaryInput[] = [];
     const summarizer: Summarizer = async (input) => {
       seen.push(input);
@@ -326,11 +329,11 @@ async function main() {
       ["Apple Inc.", "AAPL", "Quarterly report", "10-Q", false],
     );
     assert.ok(seen[0].text.startsWith("Sales were $94 billion."));
-    assert.deepEqual(f.summaries.get(`f:${accession}`), {
+    assert.deepEqual(f.summaries.get(id), {
       kind: "ai",
       model: "claude-opus-5-5",
-      prompt_version: 2,
-      headline: good.headline,
+      prompt_version: PROMPT_VERSION,
+      headline: title,
       one_sentence: good.one_sentence,
       bullets: good.bullets,
       tone: good.tone,
@@ -340,9 +343,9 @@ async function main() {
       input_tokens: 1200,
       output_tokens: 90,
     });
-    const state = await requestSummary(f.db, `f:${accession}`, { visitor: "203.0.113.5" });
+    const state = await requestSummary(f.db, id, { visitor: "203.0.113.5" });
     assert.equal(state.status, "ready");
-    if (state.status === "ready") assert.deepEqual([state.item.headline, state.item.summary?.kind], [good.headline, "ai"]);
+    if (state.status === "ready") assert.deepEqual([state.item.headline, state.item.summary?.kind], [title, "ai"]);
     assert.deepEqual(await processSummaryJobs(f.db, sec, { summarizer }), { written: 0, failed: 0, retrying: 0 });
   });
 

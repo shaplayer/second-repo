@@ -33,6 +33,12 @@ const nextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      {
+        source: "/auth/callback",
+        headers: [
+          { key: "Referrer-Policy", value: "strict-origin" },
+        ]
+      }
     ];
   },
   /**

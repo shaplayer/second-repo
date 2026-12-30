@@ -27,14 +27,30 @@ async function main() {
     assert.equal(cursorOf(item), filingRow.at_exact + "|f|" + filingRow.ref);
   });
 
-  await test("toFeedItem maps AI summaries and normalizes unknown categories", () => {
+  await test("toFeedItem keeps the filing fallback and maps an AI summary with no headline", () => {
     const item = toFeedItem({
-      ...filingRow, category: "bogus", s_kind: "ai", s_headline: " Sales rose ", s_one: " Revenue grew ",
+      ...filingRow, category: "bogus", s_kind: "ai", s_headline: "", s_one: " Revenue grew ",
       s_bullets: ["Strong quarter"],
     });
     assert.equal(item.category, "news");
-    assert.equal(item.headline, "Sales rose");
+    assert.equal(item.headline, "Quarterly report filed");
     assert.deepEqual(item.summary, { kind: "ai", oneSentence: "Revenue grew", bullets: ["Strong quarter"] });
+  });
+
+  await test("a legacy AI headline remains summary text, not the news title", () => {
+    const item = toFeedItem({
+      ...filingRow, kind: "n", form: null, release_title: "Company issues quarterly update",
+      s_kind: "ai", s_headline: "Sales rose", s_bullets: ["Strong quarter"],
+    });
+    assert.equal(item.headline, "Company issues quarterly update");
+    assert.deepEqual(item.summary, { kind: "ai", oneSentence: "Sales rose", bullets: ["Strong quarter"] });
+  });
+
+  await test("non-AI insider summaries keep their rule-based headline", () => {
+    const item = toFeedItem({
+      ...filingRow, form: "4", category: "insider", s_kind: "rule", s_headline: "Director bought shares",
+    });
+    assert.equal(item.headline, "Director bought shares");
   });
 
   await test("getFeed returns a mapped page and clamps limits", async () => {

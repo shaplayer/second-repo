@@ -4,17 +4,19 @@
  */
 import assert from "node:assert/strict";
 import { PROMPT_VERSION, SCHEMA, SummaryRefused, SYSTEM, type SummaryInput } from "../lib/summaries/common";
-import { parseSummaryJSON, parseSummaryText } from "../lib/summaries/parser";
+import { parseCompatibleSummary, parseOpenRouterSummaryJSON, parseSummaryJSON } from "../lib/summaries/parser";
 import { userPrompt } from "../lib/summaries/claude";
 import { MAX_DOCUMENT_CHARS, shorten } from "../lib/summaries/jobs";
 import { finish, test } from "./testing";
 
 const good = {
-  headline: "Sales rose 6% in the quarter",
   one_sentence: "Sales grew 6% from a year ago.",
   bullets: ["Sales were $94 billion.", "Profit rose 8%."],
   tone: "Good news",
   importance: "High",
+};
+const parsedGood = {
+  oneSentence: good.one_sentence, bullets: good.bullets, tone: good.tone, importance: good.importance,
 };
 
 async function main() {
@@ -23,8 +25,10 @@ async function main() {
   await test("the prompt and answer format: plain English, no advice, no prices; a version number that changes with them", () => {
     assert.match(SYSTEM, /Do not tell the reader to buy, sell or hold/);
     assert.match(SYSTEM, /do not mention the stock price/);
-    assert.deepEqual([...SCHEMA.required], ["headline", "one_sentence", "bullets", "tone", "importance"]);
-    assert.equal(PROMPT_VERSION, 2);
+    assert.match(SYSTEM, /Do not write a separate title or headline/);
+    assert.deepEqual([...SCHEMA.required], ["one_sentence", "bullets", "tone", "importance"]);
+    assert.deepEqual(Object.keys(SCHEMA.properties), [...SCHEMA.required]);
+    assert.equal(PROMPT_VERSION, 3);
     const input: SummaryInput = { company: "Apple Inc.", ticker: "AAPL", typeLabel: "Quarterly report", formCode: "10-Q", text: "TEXT", shortened: true };
     const p = userPrompt(input);
     assert.match(p, /Company: Apple Inc\. \(AAPL\)/);
@@ -34,18 +38,23 @@ async function main() {
   });
 
   await test("what comes back is checked: unreadable, empty or advice-like answers are not kept", () => {
-    assert.deepEqual(parseSummaryJSON(JSON.stringify(good)), {
-      headline: good.headline, oneSentence: good.one_sentence, bullets: good.bullets, tone: "Good news", importance: "High",
-    });
+    assert.deepEqual(parseSummaryJSON(JSON.stringify(good)), parsedGood);
     assert.throws(() => parseSummaryJSON("not json"), SummaryRefused);
-    assert.throws(() => parseSummaryJSON(JSON.stringify({ ...good, headline: " " })), SummaryRefused);
+    assert.throws(() => parseSummaryJSON(JSON.stringify({ ...good, one_sentence: " " })), SummaryRefused);
     assert.throws(() => parseSummaryJSON(JSON.stringify({ ...good, one_sentence: "Investors should buy the stock now." })), /read like advice/);
     const odd = parseSummaryJSON(JSON.stringify({ ...good, tone: "Great", importance: "Huge", bullets: ["a", "b", "c", "d", "e", ""] }));
     assert.deepEqual([odd.tone, odd.importance, odd.bullets.length], ["Routine", "Medium", 4]);
   });
 
-  await test("plain-text summaries use meaningful sentences and skip Markdown section headings", () => {
-    const parsed = parseSummaryText(`**What the filing is about**
+  await test("OpenRouter and Anthropic-compatible providers accept headline-free JSON", () => {
+    const json = JSON.stringify(good);
+    assert.deepEqual(parseOpenRouterSummaryJSON(json), parsedGood);
+    assert.deepEqual(parseCompatibleSummary(` \n${json}`), parsedGood);
+    assert.throws(() => parseCompatibleSummary("{This is not JSON. Do not treat it as prose.}"), SummaryRefused);
+  });
+
+  await test("plain-text summaries use the first meaningful sentence and skip Markdown section headings", () => {
+    const parsed = parseCompatibleSummary(`**What the filing is about**
 
 Kornit Digital filed a report with the U.S. regulator. The report covers the third quarter of 2026.
 
@@ -56,14 +65,14 @@ Kornit Digital filed a report with the U.S. regulator. The report covers the thi
 WHAT IT SAYS
 - The company expects sales to grow next quarter.`);
     assert.deepEqual(
-      [parsed.headline, parsed.oneSentence, parsed.bullets],
+      [parsed.oneSentence, parsed.bullets],
       [
-        "Kornit Digital filed a report with the U.S. regulator",
-        "The report covers the third quarter of 2026.",
-        ["Sales were $94 million.", "Profit rose 8%.", "The company expects sales to grow next quarter."],
+        "Kornit Digital filed a report with the U.S. regulator.",
+        ["The report covers the third quarter of 2026.", "Sales were $94 million.", "Profit rose 8%.", "The company expects sales to grow next quarter."],
       ],
     );
-    assert.throws(() => parseSummaryText("**What the filing is about**"), SummaryRefused);
+    assert.deepEqual(parseCompatibleSummary("Sales grew."), { oneSentence: "Sales grew.", bullets: [], tone: "Routine", importance: "Low" });
+    assert.throws(() => parseCompatibleSummary("**What the filing is about**"), SummaryRefused);
   });
 
   await test("a very long document keeps its opening and its results sections, and is marked as shortened", () => {

@@ -1,5 +1,5 @@
 /** Raise this whenever SYSTEM or SCHEMA changes, so old and new summaries can be told apart. */
-export const PROMPT_VERSION = 2;
+export const PROMPT_VERSION = 3;
 
 export const SYSTEM = `You explain SEC filings and company press releases to everyday investors who have never read one and don't want to learn the jargon.
 
@@ -9,14 +9,15 @@ When the document has numbers, give the most important ones and compare them to 
 
 Report what the document says. Do not tell the reader to buy, sell or hold the stock, do not predict the stock price, and do not mention the stock price or how it moved.
 
+Do not write a separate title or headline.
+
 A press release is written by the company to sound good. Report the facts in it plainly, without its promotional language.`;
 
 export const SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["headline", "one_sentence", "bullets", "tone", "importance"],
+  required: ["one_sentence", "bullets", "tone", "importance"],
   properties: {
-    headline: { type: "string", description: "What happened, in 12 words or fewer. No jargon. No company name or ticker at the start." },
     one_sentence: { type: "string", description: "The whole story in one plain sentence of at most 30 words." },
     bullets: {
       type: "array",
@@ -45,7 +46,6 @@ export type SummaryInput = {
 };
 
 export type SummaryOutput = {
-  headline: string;
   oneSentence: string;
   bullets: string[];
   tone: "Good news" | "Bad news" | "Mixed" | "Routine";

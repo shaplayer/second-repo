@@ -1,14 +1,8 @@
 // PM2 process file for the DigitalOcean Droplet:  pm2 start ecosystem.config.cjs
-// Both processes read the .env file in this folder (never committed).
+// BigStocks processes read the .env file in this folder (never committed).
+
 module.exports = {
   apps: [
-    // {
-    //   name: "bigstocks-site",
-    //   script: "node_modules/next/dist/bin/next",
-    //   args: "start -p 3001 -H 127.0.0.1", // only Nginx talks to it. Port 3001, so the old site can keep 3000 until the switch-over
-    //   env: { NODE_ENV: "production" },
-    //   max_memory_restart: "700M",
-    // },
     {
       name: "bigstocks-new",
       script: "node_modules/next/dist/bin/next",
@@ -26,13 +20,14 @@ module.exports = {
       max_memory_restart: "700M",
       exp_backoff_restart_delay: 2000,
     },
+    // Keep the SQLite sync out of normal deployments.
     {
-      name: "bigstocks-benzinga-worker",
+      name: "bigstocks-benzinga-sqlite-import",
+      cwd: __dirname,
       script: "node_modules/tsx/dist/cli.mjs",
-      args: "scripts/benzinga-worker.ts",
+      args: "scripts/import-benzinga-sqlite.ts --yes --watch",
       env: { NODE_ENV: "production" },
       kill_timeout: 30000,
-      max_memory_restart: "700M",
       exp_backoff_restart_delay: 2000,
     },
     {
