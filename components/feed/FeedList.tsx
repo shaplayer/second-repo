@@ -57,7 +57,8 @@ const tickerOf = (it: FeedItem) => (it.ticker ? `$${it.ticker}` : it.company);
 const stockHref = (it: FeedItem) => (it.ticker ? `/stock/${encodeURIComponent(it.ticker)}` : it.cik ? `/stock/CIK${it.cik}` : null);
 
 /** The AI summary (or the wait for it) that opens under a headline, in place. */
-function SummaryPanel({ item, headline, view, nested = false, retry }: { item: FeedItem; headline: string; view: SummaryView | undefined; nested?: boolean; retry?: () => void }) {
+/** `indent` lines the panel up under the headline when the row has a ticker column in front of it. */
+function SummaryPanel({ item, headline, view, indent = false, retry }: { item: FeedItem; headline: string; view: SummaryView | undefined; indent?: boolean; retry?: () => void }) {
   const stock = stockHref(item);
   const summaryVersion = view?.status === "ready" ? JSON.stringify(view.summary) : view?.status;
   const links = (
@@ -69,7 +70,7 @@ function SummaryPanel({ item, headline, view, nested = false, retry }: { item: F
     </div>
   );
   return (
-    <div className={`card-mint mt-3 flex flex-col gap-2.5 rounded-[20px] px-5 py-[18px] ${nested ? "" : "md:ml-[110px]"}`} role="region" aria-label="Summary">
+    <div className={`card-mint mt-3 flex flex-col gap-2.5 rounded-[20px] px-5 py-[18px] ${indent ? "md:ml-[110px]" : ""}`} role="region" aria-label="Summary">
       {view?.status === "ready" ? (
         <>
           <span className="text-lg font-bold leading-[1.45]">{view.summary.oneSentence}</span>
@@ -295,7 +296,7 @@ export function FeedList(props: FeedListProps) {
             <SignupForm cik={it.cik} ticker={it.ticker} source={`feed:${it.ticker ?? it.cik}`} button={`Alert me on ${tickerOf(it)}`} tone="light" />
           </div>
         )}
-        {isOpen && <SummaryPanel key={it.id} item={it} headline={displayHeadline} view={view} nested={nested}
+        {isOpen && <SummaryPanel key={it.id} item={it} headline={displayHeadline} view={view} indent={!hideTicker && !nested}
           retry={summary.isError || summaryTimedOut ? () => { void client.resetQueries({ queryKey: summaryKey(it.id), exact: true }); } : undefined} />}
       </article>
     );
