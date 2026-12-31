@@ -455,6 +455,22 @@ The news import lets PostgreSQL assign new article IDs rather than reusing backu
 rows are unchanged. The commands report copied and inserted counts; if an import fails, none
 of that run's rows are committed.
 
+#### Import accounts and alert subscriptions from the PostgreSQL backup
+
+With `clean_backup.sql` in the project directory and the companies already imported, run:
+
+```bash
+npm run db:import -- users
+```
+
+The command adds the backup's accounts that are not in the database yet, together with the alert
+subscriptions those accounts own, in one transaction. An account whose ID, email, or display name
+is already taken is skipped, and none of its subscriptions are copied. Email sign-ups with no
+account are never copied. Existing accounts and subscriptions are unchanged: a subscription that
+is already there (same channel, address, and company, or a token already in use) is skipped.
+New accounts keep their backup IDs; PostgreSQL assigns new subscription IDs. The command reports
+copied and inserted counts for both tables; if it fails, nothing is committed.
+
 #### Log news rows from the PostgreSQL backup
 
 With `clean_backup.sql` in the project directory, run:
