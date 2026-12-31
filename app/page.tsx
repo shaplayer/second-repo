@@ -35,7 +35,7 @@ export default async function Home() {
   const pool = db();
   const dayAgo = new Date(Date.now() - 86_400_000);
   const [feed, counts, trending, pick, mine, following] = await Promise.all([
-    safe<FeedPage>(() => getFeed(pool, { limit: 60 }), { items: [], next: null }),
+    safe<FeedPage>(() => getFeed(pool, { limit: 60, excerpts: true }), { items: [], next: null }),
     safe(() => feedCounts(pool, dayAgo), undefined),
     safe<Trending[]>(() => trendingCompanies(pool, 6), []),
     safe<StockPick | null>(() => latestFreePick(pool), null),
