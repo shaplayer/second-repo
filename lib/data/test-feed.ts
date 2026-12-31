@@ -1,6 +1,6 @@
 /** Unit and fakeDB integration tests for lib/data/feed.ts. */
 import assert from "node:assert/strict";
-import { cursorOf, feedCounts, getFeed, getFeedItem, getOriginalText, toFeedItem } from "./feed";
+import { cursorOf, EXCERPT_CHARS, excerptOf, feedCounts, getFeed, getFeedItem, getOriginalText, toFeedItem } from "./feed";
 import { finish, test } from "../../scripts/testing";
 import { fakeDb } from "../../scripts/testing-fake-db";
 
@@ -61,6 +61,57 @@ async function main() {
     });
     const page = await getFeed(db, { limit: 999 });
     assert.equal(page.items[0].id, "f:0000320193-26-000018");
+  });
+
+  await test("excerptOf cuts a long text at the end of a word and marks it", () => {
+    assert.equal(excerptOf("  "), null);
+    assert.equal(excerptOf(" Short release. "), "Short release.");
+    const excerpt = excerptOf(`${"word ".repeat(200)}`);
+    assert.ok(excerpt && excerpt.length <= EXCERPT_CHARS + 1);
+    assert.match(excerpt ?? "", /word…$/);
+    // What the database returns when the text was cut right after a word: one character more than the limit, a space.
+    assert.match(excerptOf(`${"x".repeat(EXCERPT_CHARS - 4)} end `) ?? "", /x…$/);
+  });
+
+  await test("getFeed reads excerpts only on request, and only for releases without a summary", async () => {
+    const release = {
+      ...filingRow, kind: "n" as const, form: null, items: null, category: "press", release_title: "Company update",
+      source_key: "benzinga", source_name: "Benzinga",
+    };
+    const rows = [
+      { ...release, ref: "7", at_exact: "2026-11-21T12:00:03.000000Z" },
+      { ...release, ref: "8", at_exact: "2026-11-21T12:00:02.000000Z", s_kind: "ai", s_one: "Sales rose." },
+      { ...filingRow, at_exact: "2026-11-21T12:00:01.000000Z" },
+    ];
+    const queries: { sql: string; values: unknown[] }[] = [];
+    const db = fakeDb(async (sql, values) => {
+      queries.push({ sql, values });
+      return /left\(n\.body_text/.test(sql) ? result([{ id: "7", opening: " The company said sales rose. " }]) : result(rows);
+    });
+
+    assert.deepEqual((await getFeed(db)).items.map((item) => item.excerpt), [null, null, null]);
+    assert.equal(queries.length, 1);
+
+    const page = await getFeed(db, { excerpts: true });
+    assert.deepEqual(page.items.map((item) => item.excerpt), ["The company said sales rose.", null, null]);
+    assert.match(queries[2].sql, /src\.can_store_body/);
+    assert.deepEqual(queries[2].values, [["7"], EXCERPT_CHARS + 1]);
+  });
+
+  await test("getFeed still returns the page when the excerpts cannot be read", async () => {
+    const release = { ...filingRow, kind: "n" as const, ref: "7", form: null, items: null, category: "press", release_title: "Company update" };
+    const db = fakeDb(async (sql) => {
+      if (/left\(n\.body_text/.test(sql)) throw new Error("connection lost");
+      return result([release]);
+    });
+    const errors = console.error;
+    console.error = () => {};
+    try {
+      const page = await getFeed(db, { excerpts: true });
+      assert.deepEqual(page.items.map((item) => [item.id, item.excerpt]), [["n:7", null]]);
+    } finally {
+      console.error = errors;
+    }
   });
 
   await test("getFeedItem validates filing and release ids", async () => {

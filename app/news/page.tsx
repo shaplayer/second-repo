@@ -17,7 +17,7 @@ export default async function NewsPage() {
   const pool = db();
   const user = await currentUser();
   const [feed, counts, following] = await Promise.all([
-    getFeed(pool, { limit: 30 }).then((v) => ({ ...v, ok: true })).catch(() => ({ items: [], next: null, ok: false })),
+    getFeed(pool, { limit: 30, excerpts: true }).then((v) => ({ ...v, ok: true })).catch(() => ({ items: [], next: null, ok: false })),
     feedCounts(pool, new Date(Date.now() - 86_400_000)).catch(() => undefined),
     user ? alertCiks(pool, user.email).catch(() => [] as number[]) : Promise.resolve([] as number[]),
   ]);

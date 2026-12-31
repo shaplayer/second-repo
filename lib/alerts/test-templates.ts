@@ -20,6 +20,7 @@ const item: FeedItem = {
   path: "/filing/0000320193-26-000018",
   originalUrl: "https://www.sec.gov/Archives/edgar/data/320193/document.htm",
   summary: { kind: "ai", oneSentence: "Revenue increased.", bullets: ["Revenue increased."] },
+  excerpt: null,
   canSummarize: true,
   cursor: "cursor",
 };

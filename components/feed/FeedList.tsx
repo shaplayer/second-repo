@@ -69,6 +69,22 @@ function SummaryPanel({ item, headline, view, indent = false, retry }: { item: F
       {view?.status === "ready" && view.summary.kind === "ai" && <span className="fine">AI-generated. Can contain mistakes.</span>}
     </div>
   );
+  // While the summary is being written, the original leads: there is something to read straight away.
+  if (item.excerpt && item.canSummarize && view?.status !== "ready" && view?.status !== "unavailable") {
+    return (
+      <div className={`mt-3 flex flex-col gap-3 ${indent ? "md:ml-[110px]" : ""}`}>
+        <div role="status" className="flex items-center gap-2 text-sm text-ink-2">
+          <LoadingSpinner className="h-4 w-4 flex-none animate-spin text-brand" />
+          Writing the plain-English summary. It usually takes under a minute.
+        </div>
+        <div className="card flex flex-col gap-2 rounded-[20px] px-5 py-[18px]" role="region" aria-label="Original">
+          <span className="eyebrow">Original from {item.sourceName}</span>
+          <p className="m-0 line-clamp-7 whitespace-pre-line text-base leading-[1.6] text-ink">{item.excerpt}</p>
+        </div>
+        {links}
+      </div>
+    );
+  }
   return (
     <div className={`card-mint mt-3 flex flex-col gap-2.5 rounded-[20px] px-5 py-[18px] ${indent ? "md:ml-[110px]" : ""}`} role="region" aria-label="Summary">
       {view?.status === "ready" ? (
@@ -272,6 +288,9 @@ export function FeedList(props: FeedListProps) {
                 {it.summary.kind === "ai" && <span className="mr-1.5 rounded border border-[#cfd8d3] px-[5px] py-px text-[11px] font-bold text-muted">AI</span>}
                 {it.summary.oneSentence}
               </span>
+            )}
+            {!isOpen && !it.summary && it.excerpt && (
+              <span className="truncate text-[15px] leading-normal text-ink-2">{it.excerpt}</span>
             )}
           </div>
           {it.cik !== null && !hideTicker && !nested && (

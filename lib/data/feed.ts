@@ -42,6 +42,11 @@ export type FeedItem = {
   /** The original document on the source's own site. */
   originalUrl: string;
   summary: FeedSummary | null;
+  /**
+   * The opening of the original text, for a release that has no summary yet and whose source lets us keep its
+   * text. Only getFeed with `excerpts` fills it; null everywhere else.
+   */
+  excerpt: string | null;
   /** False when the source does not let us summarize its text: show the headline and the link only. */
   canSummarize: boolean;
   /** This item's exact place in the feed. Pass it as `before` or `after` to page from here. */
@@ -62,6 +67,8 @@ export type FeedQuery = {
   /** Only items newer than this one (the "3 new posts" check: pass the first item's cursor). */
   after?: string;
   limit?: number;
+  /** Also read each item's `excerpt` (the live list shows it). One more query, by id. */
+  excerpts?: boolean;
 };
 
 export type FeedPage = { items: FeedItem[]; /** Pass as `before` for the next page; null when there is no more. */ next: string | null };
@@ -136,9 +143,41 @@ export function toFeedItem(r: Row): FeedItem {
     path: filing ? `/filing/${r.ref}` : `/release/${r.ref}`,
     originalUrl: r.original_url,
     summary,
+    excerpt: null,
     canSummarize: r.can_summarize,
     cursor: `${r.at_exact}|${r.kind}|${r.ref}`,
   };
+}
+
+/** How much of the original text a feed row carries: a few lines under an opened headline. */
+export const EXCERPT_CHARS = 600;
+
+/** The opening of a text, cut at the end of a word and marked with "…" when there is more. */
+export function excerptOf(text: string | null | undefined): string | null {
+  // Only the start is trimmed before measuring: a cut that lands on a space is still a cut.
+  const opening = text?.trimStart() ?? "";
+  if (opening.length <= EXCERPT_CHARS) return opening.trimEnd() || null;
+  return `${opening.slice(0, EXCERPT_CHARS).replace(/\s+\S*$/, "")}…`;
+}
+
+/** Fills `excerpt` for the releases in a page that have no summary, where the source lets us keep its text. */
+async function withExcerpts(db: Db, items: FeedItem[]): Promise<FeedItem[]> {
+  const ids = items.filter((item) => item.kind === "release" && !item.summary).map((item) => item.id.slice(2));
+  if (!ids.length) return items;
+  try {
+    const { rows } = await db.query<{ id: string; opening: string }>(
+      `select n.id::text as id, left(n.body_text, $2) as opening
+         from public.news n join public.news_sources src on src.key = n.source
+        where n.id = any($1::bigint[]) and src.can_store_body and n.body_text is not null`,
+      [ids, EXCERPT_CHARS + 1],
+    );
+    const openings = new Map(rows.map((row) => [`n:${row.id}`, excerptOf(row.opening)]));
+    return items.map((item) => openings.has(item.id) ? { ...item, excerpt: openings.get(item.id) ?? null } : item);
+  } catch (error) {
+    // The list is still worth showing without the openings.
+    console.error("[feed] could not read the original text", (error as Error).message);
+    return items;
+  }
 }
 
 const EXACT = (col: string) => `to_char(${col} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
@@ -288,7 +327,8 @@ export async function getFeed(db: Db, q: FeedQuery = {}): Promise<FeedResult> {
     if (selected.size === limit) break;
     selected.set(item.id, item);
   }
-  const items = [...selected.values()].sort(newestFirst);
+  const chosen = [...selected.values()].sort(newestFirst);
+  const items = q.excerpts ? await withExcerpts(db, chosen) : chosen;
   const firstOmitted = base.findIndex((item) => !selected.has(item.id));
   const more = firstOmitted !== -1;
   // The first missing chronological item, not the oldest promoted item, determines the next page.

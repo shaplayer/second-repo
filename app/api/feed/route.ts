@@ -25,6 +25,7 @@ export async function GET(req: Request) {
       before: q.get("before") ?? undefined,
       after: q.get("after") ?? undefined,
       limit: Math.min(Number(q.get("limit")) || 30, 60),
+      excerpts: true,
     });
     return json(page);
   } catch (e) {
