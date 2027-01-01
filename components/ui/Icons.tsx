@@ -6,13 +6,6 @@ export const XIcon = ({ className }: P) => (
   </svg>
 );
 
-export const LinkedInIcon = ({ className }: P) => (
-  <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="currentColor">
-    <circle cx="5" cy="5" r="2" />
-    <path d="M3 9h4v12H3V9Zm7 0h4v1.6c.8-1.2 2-1.9 3.5-1.9 3 0 3.5 2 3.5 4.6V21h-4v-6.7c0-1.4-.2-2.5-1.5-2.5S14 13 14 14.3V21h-4V9Z" />
-  </svg>
-);
-
 export const CopyIcon = ({ className }: P) => (
   <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <rect x="9" y="9" width="12" height="12" rx="2" />

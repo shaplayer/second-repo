@@ -15,7 +15,3 @@ export function emailProvider(): EmailProvider {
   if (!p) throw new Error(`Unknown EMAIL_PROVIDER "${name}". Options: ${Object.keys(PROVIDERS).join(", ")}`);
   return p;
 }
-
-/** Comma-separated team inbox(es) that get notified, e.g. "sales@bigstocks.com,you@bigstocks.com". */
-export const notifyRecipients = () =>
-  (process.env.INQUIRY_NOTIFY_TO ?? "").split(",").map((s) => s.trim()).filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));

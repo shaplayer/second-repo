@@ -75,6 +75,3 @@ export function pickSchedule(now = new Date()): PickSchedule {
     : new Date(day).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
   return { phase, msLeft: start - wall, nextDay, windowProgress: 0 };
 }
-
-/** "8:00 AM" style label for a time of day in ET. */
-export const etLabel = (h: number, m: number) => `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;

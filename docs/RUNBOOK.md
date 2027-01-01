@@ -155,9 +155,9 @@ with `main`.)
 ## Part A. Moving the data (plan Phases 0 and 1)
 
 **Current database setup:** The migrations now create an app-only baseline on a new PostgreSQL 15+
-database. The historical Supabase migration chain has been removed. The legacy data-copy steps below
-describe the earlier move and require separately staged source tables; they do not automatically import
-an existing Supabase database into a new one.
+database. The historical Supabase migration chain has been removed. The move from the old sites is
+finished and its one-time copy tools have been removed; rows from a PostgreSQL backup are imported
+with `npm run db:import` (see Part B).
 
 ### A1. What you need before you start
 
@@ -233,7 +233,7 @@ table count for `app.dump` and `datasite.dump`.
 records are legal evidence that people agreed to hear from you. The files hold personal data, so treat
 them like the keys.
 
-Run the backup again right before step A6 (the switch-over).
+Run the backup again right before the switch-over (B6).
 
 ### A3. Create the new tables
 
@@ -272,68 +272,9 @@ npm run companies:load -- --yes
 This downloads the SEC's list of companies and tickers (about 10,000) using your `SEC_USER_AGENT`. It
 refuses to run if that line is missing or still a placeholder. Safe to run again at any time.
 
-### A5. Copy the old data (rehearsal)
+### A5. If something goes wrong
 
-First a dry run. It does the whole copy, prints the report, then undoes everything:
-
-```bash
-npm run backfill -- --dry-run
-```
-
-Read the report:
-
-- The table shows, for each kind of data, how many old rows were read, copied, refreshed, left alone
-  or skipped. Every skipped row has its reason printed underneath.
-- Every line under it must start with `PASS`. In particular `Consent records copied exactly` and
-  `No opted-out address is active`.
-- A full copy of the report is saved as `backfill-report-<time>.json`.
-
-If a check says `FAIL`, nothing is saved, even without `--dry-run`. Send the report file to whoever is
-helping you before going further.
-
-Then copy for real:
-
-```bash
-npm run backfill -- --yes
-```
-
-This copies accounts, watchlists, filings, summaries, press headlines and alert subscriptions. It only
-reads the old tables. You can run it as often as you like before the switch-over: each run picks up
-new sign-ups and new opt-outs from the old sites, and leaves alone anything already changed on the new
-site. It never switches an opted-out address back on.
-
-What it deliberately does not copy:
-
-- People who follow companies on the data site but are not on its general list are copied as *off* the general list.
-  The old site cannot tell "never joined" from "joined, then unsubscribed", so nobody is put on the pick list on a
-  guess. This also switches off a pick-list sign-up on the old app for the same address; the report says how many people this is.
-- Phone numbers that never agreed to texts.
-- Follows of tickers that are not in the SEC's company list (the report names them).
-- The old sample and test news items.
-- Picks and send history: these wait for A6, because the old app still uses the picks table.
-
-### A6. The switch-over copy (later, on the day the new site goes live)
-
-Do this only when Part B says so. In order:
-
-1. Stop new sign-ups on the two old sites (Part B has the exact step).
-2. Back up again: `npm run backup`.
-3. Run the copy one last time, including picks and send history:
-
-```bash
-npm run backfill -- --cutover --dry-run
-```
-
-```bash
-npm run backfill -- --cutover --yes
-```
-
-After this run the copy refuses to run again, because from then on the new site holds the latest data.
-If the switch-over has to be repeated before the new site has opened to visitors, add `--after-cutover`.
-
-### A7. If something goes wrong
-
-- **A step fails with an error.** Nothing was half-done: each migration file and each copy run is all
+- **A step fails with an error.** Nothing was half-done: each migration file and each import run is all
   or nothing. Fix the cause (or ask) and run the same command again.
 - **You want the new tables gone.** They are separate from everything the old sites use. Until the
   switch-over, the old sites do not depend on them, so they can simply be left unused.
@@ -372,34 +313,14 @@ Each line is explained in the file. What you need to have ready:
 | `COMPANY_POSTAL_ADDRESS` | Your business postal address. Alert emails are held back until it is set |
 | `ANTHROPIC_API_KEY` | console.anthropic.com. Without it the site works but writes no summaries |
 | `INQUIRY_NOTIFY_TO` | Where sponsor inquiries should be emailed |
-| `BENZINGA_API_TOKEN` | Required by `bigstocks-benzinga-worker` while the Benzinga source is enabled |
 
 `bigstocks-worker` polls enabled newswire RSS feeds every 10 minutes and does not fetch Benzinga.
-`bigstocks-benzinga-worker` streams new Benzinga items; run only one stream worker per Benzinga API
-key. The stream requests replay on reconnection, but replay is limited to 100 cached messages,
-so a long outage can leave gaps. Monitor `pm2 logs bigstocks-benzinga-worker` and investigate
-disconnects or a growing ingestion delay. Updates and removals from the stream leave existing
-articles unchanged and visible; previously sent alerts cannot be recalled.
-Existing non-quote articles acquire their Benzinga IDs when they are next seen with the same URL.
 The live feed checks for new posts every ten seconds using publication time, so a delayed replay
 older than the latest visible post may require a page refresh to appear.
 The unfiltered main feed favors different companies and sources from the past 24 hours. When more
 than one company has recent news, its first page shows at most two items per company; the remaining
 items are still available through earlier-post pagination. If only one company has recent news,
 the feed fills normally. Refreshing the feed for new posts restarts earlier-post pagination.
-The stream associates each item with all recognized US companies; quote-page items use Benzinga's
-item ID to distinguish repeated links.
-Price-movement and trading-advice headlines are filtered out. Confirm the licence permits headline
-and link use before enabling the source; body storage and summaries remain disabled. The stream
-accepts both the documented news envelope and `News/v1` events. If body storage is licensed and
-enabled in `news_sources`, new articles store the body as plain text; previously stored articles are
-not backfilled when the permission changes.
-
-The stream uses local language detection on the headline and body (or teaser).
-The body must be detected as English. Headlines are also checked for English, allowing a close
-English match even when another language scores higher. Missing or short text and undetermined
-results are skipped with a log message. Detection can make mistakes, particularly on short
-headlines, and does not change previously stored articles or body-storage permissions.
 
 Staff can change existing sources under **Staff → News sources**. Confirm the licence permits each
 use and record what was agreed, by whom and when in the terms note. The SEC source stays on.
@@ -408,36 +329,6 @@ Changing text or summary permissions does not remove previously stored text or s
 already in progress may still finish. Review existing material separately if a licence is withdrawn.
 
 Keep `ALERTS_SENDING=off` in `.env` for now (add that line).
-
-#### Sync Benzinga news from SQLite
-
-Use Node.js 22.13 or newer. Point `DATABASE_URL` at the migrated Supabase Postgres database and
-make sure its Benzinga source is enabled. To run one pass from the project directory:
-
-```bash
-npm run db:import:sqlite -- --yes
-```
-
-The default source is `database.sqlite`. Set `BENZINGA_SQLITE_PATH` to use another file. The job
-opens SQLite read-only and writes only Benzinga news in batches. Reruns do not duplicate or change
-existing articles; the shared writer can fill in missing IDs and company links. It only stores
-article bodies if the destination allows them. If a batch fails, rerun the same command after
-fixing the error; earlier batches are already committed.
-
-To keep syncing, use `npm run db:import:sqlite -- --yes --watch` or start the PM2 job below. Each
-pass opens SQLite again so it can pick up rows added to the file, then waits 10 minutes before
-starting the next pass. Set `BENZINGA_SQLITE_SYNC_INTERVAL_SEC` to change the wait in seconds.
-The sync does not copy changes or deletions to existing articles.
-
-For PM2, set the SQLite path in the shell even if you are using the default file:
-
-```bash
-BENZINGA_SQLITE_PATH=./database.sqlite pm2 startOrRestart ecosystem.config.cjs --only bigstocks-benzinga-sqlite-import
-pm2 logs bigstocks-benzinga-sqlite-import --lines 50 --nostream
-```
-
-PM2 restarts the job with backoff if a pass fails. The sync is not included in normal PM2 starts
-without the path set.
 
 #### Import filings and news from the PostgreSQL backup
 
@@ -552,7 +443,7 @@ send a duplicate after an uncertain failure. Check recipient results and worker 
 ### B4. Let it run beside the old site for two days
 
 Leave `ALERTS_SENDING=off`. Compare what the new feed shows with the old sites. On `/admin/worker` every
-worker line should say "Working". Run the rehearsal copy (A5) during this time.
+worker line should say "Working".
 
 ### B5. Fill in the legal pages
 
@@ -581,18 +472,10 @@ pm2 stop bigstocks-web bigstocks-ingest
    In Vercel, pause the old app (Project, Settings, "Pause"), or leave it until step 5 if nobody is
    using it this hour.
 
-2. **Back up and copy one last time** (A2, then A6):
+2. **Back up one last time** (A2):
 
 ```bash
 npm run backup
-```
-
-```bash
-npm run backfill -- --cutover --dry-run
-```
-
-```bash
-npm run backfill -- --cutover --yes
 ```
 
 3. **Point the web server at the new site:**
